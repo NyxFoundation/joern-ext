@@ -5,7 +5,13 @@ import io.joern.solidity2cpg.datastructures.{BlockScope, CallableDecl, ContractS
 import io.joern.solidity2cpg.parser.SolidityJsonAst.*
 import io.joern.solidity2cpg.parser.{ParserKeys, SolidityNodeInfo}
 import io.joern.x2cpg.{Ast, Defines, ValidationMode}
-import io.shiftleft.codepropertygraph.generated.{DispatchTypes, EvaluationStrategies, ModifierTypes, NodeTypes}
+import io.shiftleft.codepropertygraph.generated.{
+  DispatchTypes,
+  EvaluationStrategies,
+  ModifierTypes,
+  NodeTypes,
+  Operators
+}
 import io.shiftleft.codepropertygraph.generated.nodes.{NewMethod, NewModifier, NewTypeDecl}
 
 trait AstForDeclarationsCreator(implicit withSchemaValidation: ValidationMode) { this: AstCreator =>
@@ -31,12 +37,20 @@ trait AstForDeclarationsCreator(implicit withSchemaValidation: ValidationMode) {
               .toMap
             fileScope.contracts(contractName) = (bases, members)
           }
-        case StructDefinition | EnumDefinition | TypeDefinition =>
+        case StructDefinition | EnumDefinition =>
           child.str(ParserKeys.Name).foreach(fileScope.types.add)
         case FunctionDefinition | EventDefinition | CustomErrorDefinition =>
           callableDeclFor(child, prefix = "").foreach { decl =>
             fileScope.functions.updateWith(decl.name)(existing => Some(decl :: existing.getOrElse(Nil)))
           }
+        case UsingForDeclaration => recordUsingFor(child, fileScope.usingFor)
+        case FileLevelConstant   => child.str(ParserKeys.Name).foreach(fileScope.constants.add)
+        case TypeDefinition      =>
+          for {
+            name       <- child.str(ParserKeys.Name)
+            definition <- child.field(ParserKeys.Definition).map(createNodeInfo)
+          } fileScope.typeAliases(name) = typeFullNameFor(definition)
+          child.str(ParserKeys.Name).foreach(fileScope.types.add)
         case ImportDirective =>
           child.arr(ParserKeys.SymbolAliases).foreach { alias =>
             val names = alias.arr.flatMap(_.strOpt)
@@ -44,6 +58,17 @@ trait AstForDeclarationsCreator(implicit withSchemaValidation: ValidationMode) {
           }
         case _ =>
       }
+    }
+  }
+
+  /** `using L for T;` / `using L for *;` (the `using {f, g} for T` form names functions, not a library: skipped) */
+  private def recordUsingFor(
+    node: SolidityNodeInfo,
+    table: scala.collection.mutable.Map[String, List[String]]
+  ): Unit = {
+    node.str(ParserKeys.LibraryName).filter(_.nonEmpty).foreach { library =>
+      val target = node.field(ParserKeys.TypeName).map(createNodeInfo).map(typeFullNameFor).getOrElse("*")
+      table.updateWith(target)(existing => Some((existing.getOrElse(Nil) :+ library).distinct))
     }
   }
 
@@ -147,7 +172,17 @@ trait AstForDeclarationsCreator(implicit withSchemaValidation: ValidationMode) {
       sub.node match {
         case StateVariableDeclaration =>
           sub.arr(ParserKeys.Variables).map(createNodeInfo).foreach { variable =>
-            variable.str(ParserKeys.Name).foreach(n => contractScope.members(n) = typeFullNameOfDeclaration(variable))
+            variable.str(ParserKeys.Name).foreach { n =>
+              val typeFullName = typeFullNameOfDeclaration(variable)
+              contractScope.members(n) = typeFullName
+              // a public state variable has a compiler-generated getter: `token()`, `balanceOf(addr)`
+              if (variable.str(ParserKeys.Visibility).contains("public")) {
+                val (paramTypes, returnType) = getterSignature(typeFullName)
+                val signature                = s"$returnType(${paramTypes.mkString(",")})"
+                val decl = CallableDecl(n, s"$name.$n:$signature", signature, paramTypes.size, CallableDecl.Function)
+                contractScope.callables.updateWith(n)(existing => Some(decl :: existing.getOrElse(Nil)))
+              }
+            }
           }
         case FunctionDefinition | ModifierDefinition | EventDefinition | CustomErrorDefinition =>
           callableDeclFor(sub, prefix = s"$name.").foreach { decl =>
@@ -155,12 +190,21 @@ trait AstForDeclarationsCreator(implicit withSchemaValidation: ValidationMode) {
           }
         case StructDefinition | EnumDefinition | TypeDefinition =>
           sub.str(ParserKeys.Name).foreach(contractScope.nestedTypes.add)
-        case _ =>
+          if (is(sub, TypeDefinition)) {
+            for {
+              typeName   <- sub.str(ParserKeys.Name)
+              definition <- sub.field(ParserKeys.Definition).map(createNodeInfo)
+              file       <- scope.enclosingFile
+            } file.typeAliases(s"$name.$typeName") = typeFullNameFor(definition)
+          }
+        case UsingForDeclaration => recordUsingFor(sub, contractScope.usingFor)
+        case _                   =>
       }
     }
 
     scope.pushNewScope(contractScope)
     val memberAsts = subNodes.filter(is(_, StateVariableDeclaration)).flatMap(astsForStateVariable)
+    val getterAsts = subNodes.filter(is(_, StateVariableDeclaration)).flatMap(astsForPublicGetters)
     val initAsts   = subNodes.filter(is(_, StateVariableDeclaration)).flatMap(astsForStateVariableInitializer)
     val clinitAst  = Option.when(initAsts.nonEmpty) {
       staticInitMethodAst(
@@ -195,6 +239,7 @@ trait AstForDeclarationsCreator(implicit withSchemaValidation: ValidationMode) {
     }
     Ast(typeDecl)
       .withChildren(memberAsts)
+      .withChildren(getterAsts)
       .withChildren(clinitAst.toSeq)
       .withChildren(otherAsts)
       .withChildren(modifiers.map(Ast(_)))
@@ -215,6 +260,91 @@ trait AstForDeclarationsCreator(implicit withSchemaValidation: ValidationMode) {
       }
     }
     result
+  }
+
+  /** Parameter and return types of the getter of a public state variable: every mapping key and array index becomes a
+    * parameter, the innermost value type is returned.
+    */
+  protected def getterSignature(typeFullName: String): (List[String], String) = {
+    var current = typeFullName
+    val params  = scala.collection.mutable.ListBuffer.empty[String]
+    var done    = false
+    while (!done) {
+      if (current.startsWith("mapping(") && current.endsWith(")")) {
+        val inner = current.stripPrefix("mapping(").stripSuffix(")")
+        inner.indexOf("=>") match {
+          case -1 => done = true
+          case i  =>
+            params += inner.substring(0, i)
+            current = inner.substring(i + 2)
+        }
+      } else if (current.endsWith("]")) {
+        params += "uint256"
+        current = current.substring(0, current.lastIndexOf('['))
+      } else done = true
+    }
+    (params.toList, current)
+  }
+
+  /** `uint public total;` also declares `function total() public view returns (uint) { return total; }` */
+  private def astsForPublicGetters(node: SolidityNodeInfo): Seq[Ast] = {
+    node.arr(ParserKeys.Variables).map(createNodeInfo).filter(_.str(ParserKeys.Visibility).contains("public")).map {
+      variable =>
+        val name                         = variable.str(ParserKeys.Name).getOrElse(Defines.Unknown)
+        val typeFullName                 = typeFullNameOfDeclaration(variable)
+        val (paramTypes, returnType)     = getterSignature(typeFullName)
+        val signature                    = s"$returnType(${paramTypes.mkString(",")})"
+        val prefix                       = scope.enclosingContract.map(c => s"${c.fullName}.").getOrElse("")
+        val fullName                     = s"$prefix$name:$signature"
+        val (parentType, parentFullName) = astParentInfo
+        val method                       = methodNode(
+          node = variable,
+          name = name,
+          code = s"function $name() public view returns ($returnType)",
+          fullName = fullName,
+          signature = Some(signature),
+          fileName = relativeFileName,
+          astParentType = Some(parentType),
+          astParentFullName = Some(parentFullName)
+        )
+        scope.pushNewScope(MethodScope(fullName))
+        val paramAsts = paramTypes.zipWithIndex.map { case (paramType, index) =>
+          val paramName = s"key$index"
+          val param     = parameterInNode(
+            variable,
+            paramName,
+            s"$paramType $paramName",
+            index + 1,
+            false,
+            EvaluationStrategies.BY_VALUE,
+            paramType
+          )
+          scope.addToScope(paramName, param)
+          Ast(param)
+        }
+        // return this.name[key0][key1]...
+        val (valueAst, _) = paramTypes.indices.foldLeft((fieldAccessOnThis(variable, name, typeFullName, name), name)) {
+          case ((acc, accCode), index) =>
+            val code = s"$accCode[key$index]"
+            val ast  = callAst(
+              operatorCallNode(variable, code, Operators.indexAccess, Some(Defines.Any)),
+              Seq(acc, identifierAstFor(variable, s"key$index", s"key$index", paramTypes(index)))
+            )
+            (ast, code)
+        }
+        val returnAst_ = returnAst(returnNode(variable, s"return $name"), Seq(valueAst))
+        val bodyAst    = blockAst(blockNode(variable), List(returnAst_))
+        scope.popScope()
+        val annotations = Seq("view", "getter").map(a => annotationAst(annotationNode(variable, a, a, a), Nil))
+        methodAstWithAnnotations(
+          method,
+          paramAsts,
+          bodyAst,
+          methodReturnNode(variable, returnType),
+          Seq(modifierNode(variable, ModifierTypes.PUBLIC)),
+          annotations
+        )
+    }
   }
 
   private def astsForStateVariable(node: SolidityNodeInfo): Seq[Ast] = {

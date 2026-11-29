@@ -57,7 +57,12 @@ jq -c '.projects[]' "$HERE/corpus.json" | while read -r project; do
   deps_args=""
   if [ -n "$WITH_DEPS" ]; then
     suffix="+deps"
-    deps_args="--with-dependencies${deps_path:+=$deps_path}"
+    deps_args="--with-dependencies${deps_path:+ --dependencies-path $deps_path}"
+    # dependencies vendored as git submodules (Foundry's lib/): a depth-1 clone leaves them empty
+    if [ -f "$checkout/.gitmodules" ] && [ ! -f "$checkout/.bench-submodules-done" ]; then
+      echo "== submodules for $name"
+      git -C "$checkout" submodule update --init --recursive --depth 1 --quiet && touch "$checkout/.bench-submodules-done" || echo "   submodule init failed"
+    fi
     if [ -n "$setup" ] && [ ! -f "$checkout/.bench-setup-done" ]; then
       echo "== setup for $name: $setup"
       (cd "$checkout" && bash -c "$setup") && touch "$checkout/.bench-setup-done" || echo "   setup failed"
@@ -67,8 +72,16 @@ jq -c '.projects[]' "$HERE/corpus.json" | while read -r project; do
   rm -rf "$out"
   echo "== analysing $name ($language @ $commit)"
   start=$(date +%s)
+  exclude='.*(test|tests|mocks?|node_modules|lib)/.*'
+  input="$checkout/$subdir"
+  # Solidity dependencies are sources under lib/ (Foundry) or node_modules/ (Hardhat) at the repository root:
+  # analyse the whole checkout with --with-deps and keep them
+  if [ -n "$WITH_DEPS" ] && [ "$language" = "SOLIDITY" ]; then
+    exclude='.*(test|tests|mocks?|scripts?|\.github)/.*'
+    input="$checkout"
+  fi
   # shellcheck disable=SC2086
-  if "$RUNNER" run --in "$checkout/$subdir" --out "$out" --language "$language" --exclude-regex '.*(test|tests|mocks?|node_modules|lib)/.*' $extra_args $deps_args 2> "$out.log"; then
+  if "$RUNNER" run --in "$input" --out "$out" --language "$language" --exclude-regex "$exclude" $extra_args $deps_args 2> "$out.log"; then
     status=ok
   else
     status=failed

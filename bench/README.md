@@ -63,5 +63,5 @@ entry points.
 
 Conclusion: dependency intake is cheap for PHP and Java (stubs with real signatures, which the
 data-flow engine's semantics can use) and expensive with little return for Python today. For Rust the
-lever is the frontend's macro support, an upstream topic. `stats.json` carries a `project` section
+lever is the frontend's macro support, an upstream topic. `stats.json` carries a `projectOnly` section
 with the numbers for the project's own files whenever dependencies are part of the CPG.

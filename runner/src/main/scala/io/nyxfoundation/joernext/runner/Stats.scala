@@ -11,19 +11,25 @@ object Stats {
   /** Files that belong to dependencies rather than to the project (virtualenvs, vendored packages, ...). */
   private val DependencyPath = """(^|/)(\.?venv|site-packages|node_modules|vendor|target/debug|target/release)(/|$)""".r
 
-  private def isDependencyFile(filename: String): Boolean = DependencyPath.findFirstIn(filename).isDefined
+  /** Foundry keeps dependencies in `lib/`; for other languages `lib/` is project code. */
+  private val SolidityDependencyPath = """(^|/)lib(/|$)""".r
+
+  private def isDependencyFile(filename: String, language: String): Boolean =
+    DependencyPath.findFirstIn(filename).isDefined ||
+      (language == "SOLIDITY" && SolidityDependencyPath.findFirstIn(filename).isDefined)
 
   def compute(cpg: Cpg, language: String): ujson.Obj = {
     val base = computeFor(cpg, language, cpg.method.l, cpg.call.l, cpg.identifier.l)
     // when dependencies were parsed into the CPG, also report the numbers for the project's own files
-    val projectMethods = cpg.method.filterNot(m => isDependencyFile(m.filename)).l
+    def isDependencyFile(filename: String): Boolean = Stats.isDependencyFile(filename, language)
+    val projectMethods                              = cpg.method.filterNot(m => isDependencyFile(m.filename)).l
     if (projectMethods.size < cpg.method.size) {
       // via CONTAINS (not AST): nested functions would otherwise be counted for every enclosing method
       val projectCalls =
         cpg.call.filter(c => scala.util.Try(c.method).toOption.exists(m => !isDependencyFile(m.filename))).l
       val projectIds =
         cpg.identifier.filter(i => scala.util.Try(i.method).toOption.exists(m => !isDependencyFile(m.filename))).l
-      base("project") = computeFor(cpg, language, projectMethods, projectCalls, projectIds)
+      base("projectOnly") = computeFor(cpg, language, projectMethods, projectCalls, projectIds)
     }
     base
   }
@@ -82,8 +88,22 @@ object Stats {
       "typeRecoveryRatio"   -> ratio(typedIdentifiers.size - anyTyped, typedIdentifiers.size),
       "controlStructures"   -> cpg.controlStructure.size,
       "unknownNodes"        -> cpg.graph.nodeCount(NodeTypes.UNKNOWN),
-      "entryPoints"         -> methods.count(_.tag.nameExact(FrameworkModels.TagEntryPoint).nonEmpty),
-      "entryPointReasons"   -> ujson.Obj.from(
+      // the most frequent unresolved callees: where precision work pays off first
+      "topUnresolved" -> ujson.Arr.from(
+        nonOperatorCalls
+          .filter(c =>
+            c.methodFullName.contains(Defines.UnresolvedNamespace) ||
+              c.methodFullName.contains(Defines.UnresolvedSignature) ||
+              c.methodFullName == Defines.DynamicCallUnknownFullName
+          )
+          .groupBy(_.methodFullName)
+          .toSeq
+          .sortBy { case (name, calls) => (-calls.size, name) }
+          .take(20)
+          .map { case (name, calls) => ujson.Obj("name" -> name, "count" -> calls.size) }
+      ),
+      "entryPoints"       -> methods.count(_.tag.nameExact(FrameworkModels.TagEntryPoint).nonEmpty),
+      "entryPointReasons" -> ujson.Obj.from(
         entryReasons.groupBy(identity).view.mapValues(v => ujson.Num(v.size)).toSeq.sortBy(_._1)
       )
     )

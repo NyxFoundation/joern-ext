@@ -29,7 +29,8 @@ object Main {
     joernHome: Option[String] = sys.env.get("JOERN_HOME"),
     excludeRegex: Option[String] = None,
     frontendArgs: Seq[String] = Nil,
-    withDependencies: Option[String] = None
+    withDependencies: Boolean = false,
+    dependenciesPath: Option[String] = None
   )
 
   private val parser: OParser[Unit, Config] = {
@@ -75,15 +76,17 @@ object Main {
               .unbounded()
               .action((x, c) => c.copy(frontendArgs = c.frontendArgs :+ x))
               .text("extra argument passed to the language frontend (in-process frontends then run from --joern-home)"),
-            opt[String]("with-dependencies")
-              .optional()
-              .valueName("[<path>]")
-              .action((x, c) => c.copy(withDependencies = Some(x)))
+            opt[Unit]("with-dependencies")
+              .action((_, c) => c.copy(withDependencies = true))
               .text(
                 "let the frontend see the project's dependencies: PHP downloads composer packages, Java fetches " +
-                  "Maven/Gradle artifacts, Rust expands proc-macros (needs cargo), Python parses the virtualenv at " +
-                  "<path> (default .venv)"
-              )
+                  "Maven/Gradle artifacts, Rust expands proc-macros (needs cargo), Python parses the virtualenv " +
+                  "(see --dependencies-path), Solidity just needs lib/ and node_modules/ not excluded"
+              ),
+            opt[String]("dependencies-path")
+              .valueName("<path>")
+              .action((x, c) => c.copy(dependenciesPath = Some(x)))
+              .text("where the dependencies are, relative to --in (Python: the virtualenv, default .venv)")
           ) ++ common)*
         ),
       cmd("enrich")

@@ -23,7 +23,12 @@ final case class FileScope(
   functions: mutable.Map[String, List[CallableDecl]] = mutable.Map.empty,
   types: mutable.Set[String] = mutable.Set.empty,
   /** contract name -> (base contract names, state variable name -> type) */
-  contracts: mutable.Map[String, (List[String], Map[String, String])] = mutable.Map.empty
+  contracts: mutable.Map[String, (List[String], Map[String, String])] = mutable.Map.empty,
+  /** `using L for T` at file level: type full name (or `*`) -> libraries */
+  usingFor: mutable.Map[String, List[String]] = mutable.Map.empty,
+  constants: mutable.Set[String] = mutable.Set.empty,
+  /** `type Price is uint128;` -> Price -> uint128 (file level, and qualified for contract-level ones) */
+  typeAliases: mutable.Map[String, String] = mutable.Map.empty
 ) extends ScopeType
 
 final case class ContractScope(
@@ -33,7 +38,9 @@ final case class ContractScope(
   baseContracts: List[String],
   members: mutable.Map[String, String] = mutable.Map.empty,
   callables: mutable.Map[String, List[CallableDecl]] = mutable.Map.empty,
-  nestedTypes: mutable.Set[String] = mutable.Set.empty
+  nestedTypes: mutable.Set[String] = mutable.Set.empty,
+  /** `using L for T` inside the contract: type full name (or `*`) -> libraries */
+  usingFor: mutable.Map[String, List[String]] = mutable.Map.empty
 ) extends ScopeType
 
 final case class MethodScope(fullName: String) extends ScopeType
@@ -73,6 +80,27 @@ class SolidityScope extends Scope[String, DeclarationNew, ScopeType] {
 
   def nestedTypeFullName(name: String): Option[String] =
     enclosingContract.filter(_.nestedTypes.contains(name)).map(c => s"${c.fullName}.$name")
+
+  /** Libraries attached to `typeFullName` with `using L for T` (contract first, then file), `*` included. */
+  def librariesFor(typeFullName: String): List[String] = {
+    val tables = scope_usingTables
+    tables.flatMap(t => t.getOrElse(typeFullName, Nil) ++ t.getOrElse("*", Nil)).distinct
+  }
+
+  private def scope_usingTables: List[mutable.Map[String, List[String]]] =
+    enclosingContract.map(_.usingFor).toList ++ enclosingFile.map(_.usingFor).toList
+
+  /** True if the enclosing contract inherits from a contract that is not declared in this file. */
+  def hasBaseOutsideFile: Boolean = (enclosingContract, enclosingFile) match {
+    case (Some(c), Some(f)) => c.baseContracts.exists(b => !f.contracts.contains(b))
+    case _                  => false
+  }
+
+  /** The underlying type of a user-defined value type, by its (possibly qualified) name. */
+  def typeAliasOf(typeFullName: String): Option[String] = enclosingFile.flatMap(_.typeAliases.get(typeFullName))
+
+  def isFileLevelName(name: String): Boolean =
+    enclosingFile.exists(f => f.functions.contains(name) || f.constants.contains(name))
 
   def typeOfVariable(decl: DeclarationNew): String = decl match {
     case local: NewLocal             => local.typeFullName

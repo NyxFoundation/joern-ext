@@ -41,6 +41,9 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
       case Some(_)                             => identifierAstFor(node, name, node.code, Defines.Any)
       case None if scope.isStateVariable(name) =>
         fieldAccessOnThis(node, name, scope.stateVariableType(name).getOrElse(Defines.Any), node.code)
+      case None if looksLikeInheritedStateVariable(name) =>
+        // declared in a base contract of another file: `this.x` with an unknown type
+        fieldAccessOnThis(node, name, Defines.Any, node.code)
       case None =>
         val typeFullName = name match {
           case "this"  => scope.enclosingContract.map(_.fullName).getOrElse(Defines.Any)
@@ -51,6 +54,21 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
         Ast(identifierNode(node, name, node.code, typeFullName))
     }
   }
+
+  private val GlobalNames =
+    Set("msg", "block", "tx", "abi", "this", "super", "now", "type", "_", "gasleft", "blockhash")
+
+  /** An unknown lower-case name inside a contract whose bases live in other files is most likely a state variable (or
+    * constant) inherited from one of them.
+    */
+  private def looksLikeInheritedStateVariable(name: String): Boolean =
+    scope.hasBaseOutsideFile &&
+      name.headOption.exists(c => c.isLower || c == '_') &&
+      !GlobalNames.contains(name) &&
+      !SolidityDefines.BuiltinFunctions.contains(name) &&
+      !scope.isKnownType(name) &&
+      !scope.isFileLevelName(name) &&
+      !SolidityDefines.isElementaryTypeName(name)
 
   /** Identifier with a REF edge to the local or parameter in scope, if any. The declared type wins over `typeHint`.
     */
@@ -420,9 +438,11 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
     argCount: Int,
     argAsts: => Seq[Ast]
   ): Ast = {
-    val base           = nullSafeNodeInfo(callee.field(ParserKeys.Expression))
-    val memberName     = callee.str(ParserKeys.MemberName).getOrElse("")
-    val baseName       = if (is(base, Identifier)) base.str(ParserKeys.Name).getOrElse("") else ""
+    val base       = nullSafeNodeInfo(callee.field(ParserKeys.Expression))
+    val memberName = callee.str(ParserKeys.MemberName).getOrElse("")
+    // `bytes.concat(..)`: the parser gives the base as a type name rather than an identifier
+    val baseName =
+      if (is(base, Identifier) || is(base, ElementaryTypeName)) base.str(ParserKeys.Name).getOrElse("") else ""
     val baseIsVariable =
       baseName.nonEmpty && (scope.lookupVariable(baseName).isDefined || scope.isStateVariable(baseName))
 
@@ -452,7 +472,8 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
       )
       callAst(call, argAsts, base = Some(astForIdentifier(base)))
     } else if (baseName == "super" && !baseIsVariable) {
-      val owner = scope.enclosingContract.flatMap(_.baseContracts.headOption).getOrElse(Defines.UnresolvedNamespace)
+      // resolved later against the bases of the enclosing contract (all of them, in order), never the contract itself
+      val owner = SolidityDefines.SuperOwner
       val call  = callNode(
         node,
         node.code,
@@ -463,30 +484,21 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
         Some(Defines.Any)
       )
       callAst(call, argAsts, base = Some(astForIdentifier(base)))
-    } else if (SolidityDefines.AddressFunctions.contains(memberName)) {
-      val baseAst = astForExpression(base)
-      val call    = callNode(
+    } else if ((baseName == "bytes" || baseName == "string") && !baseIsVariable) {
+      // `bytes.concat(a, b)`, `string.concat(a, b)`
+      val call = callNode(
         node,
         node.code,
         memberName,
-        SolidityDefines.builtin(s"address.$memberName"),
-        DispatchTypes.DYNAMIC_DISPATCH,
+        SolidityDefines.builtin(s"$baseName.$memberName"),
+        DispatchTypes.STATIC_DISPATCH,
         Some(""),
-        Some(SolidityDefines.AddressFunctions(memberName))
+        Some(baseName)
       )
-      callAst(call, argAsts, base = Some(baseAst))
-    } else if (SolidityDefines.ArrayFunctions.contains(memberName)) {
-      val baseAst = astForExpression(base)
-      val call    = callNode(
-        node,
-        node.code,
-        memberName,
-        SolidityDefines.builtin(s"array.$memberName"),
-        DispatchTypes.DYNAMIC_DISPATCH,
-        Some(""),
-        Some(Defines.Any)
-      )
-      callAst(call, argAsts, base = Some(baseAst))
+      callAst(call, argAsts)
+    } else if (memberName == "wrap" && !baseIsVariable && scope.isKnownType(baseName)) {
+      // user-defined value type: `Price.wrap(x)` is a conversion to Price
+      astForCast(node, scope.nestedTypeFullName(baseName).getOrElse(baseName), argAsts)
     } else if (
       baseName.nonEmpty && !baseIsVariable && (scope.isKnownType(baseName) || baseName.headOption.exists(_.isUpper))
     ) {
@@ -503,20 +515,85 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
       )
       callAst(call, argAsts)
     } else {
-      // `x.f(y)`: a call on a value; `using L for T` and interface calls are resolved later if at all
-      val baseAst = astForExpression(base)
-      val call    = callNode(
-        node,
-        node.code,
-        memberName,
-        unresolved(Defines.UnresolvedNamespace),
-        DispatchTypes.DYNAMIC_DISPATCH,
-        Some(""),
-        Some(Defines.Any)
-      )
-      callAst(call, argAsts, base = Some(baseAst))
+      // `x.f(y)`: a call on a value. The declared type of `x` decides: a library bound with `using L for T`
+      // makes it `L.f(x, y)`; a contract or interface type makes it an external call `T.f(y)` on x; an address
+      // or array member becomes a built-in; otherwise it stays dynamic and unresolved.
+      val baseAst   = astForExpression(base)
+      val baseType  = rootTypeOf(baseAst).getOrElse(Defines.Any)
+      val libraries = scope.librariesFor(baseType)
+      if (memberName == "unwrap" && argCount == 0 && scope.typeAliasOf(baseType).isDefined) {
+        // user-defined value type: `p.unwrap()` is a conversion to the underlying type
+        astForCast(node, scope.typeAliasOf(baseType).get, Seq(baseAst))
+      } else if (libraries.nonEmpty) {
+        val library = libraries.head
+        val call    = callNode(
+          node,
+          node.code,
+          memberName,
+          s"$library.$memberName:${Defines.UnresolvedSignature}(${argCount + 1})",
+          DispatchTypes.STATIC_DISPATCH,
+          Some(""),
+          Some(Defines.Any),
+          staticReceiver = Some(library)
+        )
+        callAst(call, baseAst +: argAsts)
+      } else if (isUserType(baseType)) {
+        val call = callNode(
+          node,
+          node.code,
+          memberName,
+          unresolved(baseType),
+          DispatchTypes.DYNAMIC_DISPATCH,
+          Some(""),
+          Some(Defines.Any)
+        )
+        callAst(call, argAsts, base = Some(baseAst))
+      } else if (SolidityDefines.AddressFunctions.contains(memberName)) {
+        val call = callNode(
+          node,
+          node.code,
+          memberName,
+          SolidityDefines.builtin(s"address.$memberName"),
+          DispatchTypes.DYNAMIC_DISPATCH,
+          Some(""),
+          Some(SolidityDefines.AddressFunctions(memberName))
+        )
+        callAst(call, argAsts, base = Some(baseAst))
+      } else if (SolidityDefines.ArrayFunctions.contains(memberName)) {
+        val call = callNode(
+          node,
+          node.code,
+          memberName,
+          SolidityDefines.builtin(s"array.$memberName"),
+          DispatchTypes.DYNAMIC_DISPATCH,
+          Some(""),
+          Some(Defines.Any)
+        )
+        callAst(call, argAsts, base = Some(baseAst))
+      } else {
+        val call = callNode(
+          node,
+          node.code,
+          memberName,
+          unresolved(Defines.UnresolvedNamespace),
+          DispatchTypes.DYNAMIC_DISPATCH,
+          Some(""),
+          Some(Defines.Any)
+        )
+        callAst(call, argAsts, base = Some(baseAst))
+      }
     }
   }
+
+  /** A contract, interface, library or struct type as opposed to an elementary, mapping, array or function type. */
+  private def isUserType(typeFullName: String): Boolean =
+    typeFullName != Defines.Any &&
+      !SolidityDefines.isElementaryTypeName(typeFullName.split(" ").head) &&
+      !typeFullName.startsWith("mapping(") &&
+      !typeFullName.endsWith("]") &&
+      typeFullName != "function" &&
+      typeFullName != "address payable" &&
+      typeFullName.headOption.exists(c => c.isLetter)
 
   private def astForCast(node: SolidityNodeInfo, typeFullName: String, argAsts: Seq[Ast]): Ast = {
     val call    = operatorCallNode(node, node.code, Operators.cast, Some(typeFullName))

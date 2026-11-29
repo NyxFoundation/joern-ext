@@ -2,6 +2,9 @@ package io.joern.solidity2cpg
 
 object SolidityDefines {
 
+  /** Owner marker of `super.f()` calls until the resolution pass replaces it. */
+  val SuperOwner = "<super>"
+
   /** The LANGUAGE property of the META_DATA node. Not part of `Languages` in codepropertygraph (yet). */
   val Language = "SOLIDITY"
 

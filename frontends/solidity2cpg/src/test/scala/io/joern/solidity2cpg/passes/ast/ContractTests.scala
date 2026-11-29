@@ -114,3 +114,33 @@ class ContractTests extends Solidity2CpgSuite {
     }
   }
 }
+
+class PublicGetterTests extends Solidity2CpgSuite {
+  "public state variables" should {
+    val cpg = code("""
+        |contract Token {
+        |  address public owner;
+        |  mapping(address => mapping(uint256 => bool)) public allowed;
+        |  uint256[] public ids;
+        |  function check(address a) public view returns (bool) { return allowed(a, 1) && owner() == a; }
+        |}
+        |contract User {
+        |  function who(Token t) public view returns (address) { return t.owner(); }
+        |}
+        |""".stripMargin)
+
+    "get compiler-style getter methods with mapping keys and array indices as parameters" in {
+      cpg.method.nameExact("owner").fullName.l shouldBe List("Token.owner:address()")
+      cpg.method.nameExact("allowed").fullName.l shouldBe List("Token.allowed:bool(address,uint256)")
+      cpg.method.nameExact("ids").fullName.l shouldBe List("Token.ids:uint256(uint256)")
+      cpg.method.nameExact("allowed").annotation.name.l shouldBe List("view", "getter")
+      cpg.method.nameExact("allowed").ast.isReturn.astChildren.code.l shouldBe List("allowed[key0][key1]")
+    }
+
+    "resolve calls to the getters inside and across contracts" in {
+      cpg.call.nameExact("allowed").methodFullName.l shouldBe List("Token.allowed:bool(address,uint256)")
+      cpg.call.nameExact("owner").methodFullName.toSet shouldBe Set("Token.owner:address()")
+      cpg.call.nameExact("owner").size shouldBe 2
+    }
+  }
+}

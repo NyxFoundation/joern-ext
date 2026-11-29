@@ -1,5 +1,6 @@
 package io.joern.solidity2cpg.passes
 
+import io.joern.solidity2cpg.SolidityDefines
 import io.joern.x2cpg.Defines
 import io.shiftleft.codepropertygraph.generated.{Cpg, NodeTypes, PropertyNames}
 import io.shiftleft.codepropertygraph.generated.nodes.{AstNode, Call, Method, TypeDecl}
@@ -51,11 +52,20 @@ class InheritedCallResolutionPass(cpg: Cpg) extends CpgPass(cpg) {
     def resolveTo(call: Call, method: Method): Unit = {
       diffGraph.setNodeProperty(call, PropertyNames.MethodFullName, method.fullName)
       diffGraph.setNodeProperty(call, PropertyNames.Signature, method.signature)
+      if (call.typeFullName == Defines.Any) {
+        method.methodReturn.typeFullName match {
+          case returnType if returnType.nonEmpty && returnType != Defines.Any =>
+            diffGraph.setNodeProperty(call, PropertyNames.TypeFullName, returnType)
+          case _ =>
+        }
+      }
     }
 
     cpg.call.foreach { call =>
       parseUnresolved(call.methodFullName).foreach { case (ownerOpt, name, argCount) =>
         val found = ownerOpt match {
+          case Some(SolidityDefines.SuperOwner) =>
+            enclosingContract(call).map(c => candidates(linearization(c).drop(1), name, argCount)).getOrElse(Nil)
           case Some(owner) if typeDecls.contains(owner) =>
             candidates(linearization(owner), name, argCount)
           case Some(_) => Nil

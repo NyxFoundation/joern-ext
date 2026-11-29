@@ -48,9 +48,9 @@ class CallTests extends Solidity2CpgSuite {
         qualified.staticReceiver shouldBe Some("L")
         qualified.argument.code.l shouldBe List("a", "b")
         usingFor.code shouldBe "a.add(c)"
-        usingFor.dispatchType shouldBe DispatchTypes.DYNAMIC_DISPATCH
-        usingFor.methodFullName shouldBe s"${Defines.UnresolvedNamespace}.add:${Defines.UnresolvedSignature}(1)"
-        usingFor.argument(0).code shouldBe "a"
+        usingFor.dispatchType shouldBe DispatchTypes.STATIC_DISPATCH
+        usingFor.methodFullName shouldBe "L.add:uint256(uint256,uint256)"
+        usingFor.argument.code.l shouldBe List("a", "c")
       }
     }
 
@@ -151,6 +151,99 @@ class CallTests extends Solidity2CpgSuite {
         h.dispatchType shouldBe DispatchTypes.DYNAMIC_DISPATCH
         h.argument(0).code shouldBe "o"
       }
+    }
+  }
+}
+
+class TypedCallResolutionTests extends Solidity2CpgSuite {
+
+  "using-for, interface and cross-file calls" should {
+    val cpg = code(
+      """
+        |library SafeMathLite { function add(uint256 a, uint256 b) internal pure returns (uint256) { return a + b; } }
+        |interface IERC20 { function transfer(address to, uint256 amount) external returns (bool); }
+        |contract Vault {
+        |  using SafeMathLite for uint256;
+        |  IERC20 public token;
+        |  function f(address t, uint256 a) public returns (bool) {
+        |    uint256 b = a.add(1);
+        |    bool ok = IERC20(t).transfer(msg.sender, b);
+        |    return token.transfer(msg.sender, b) && ok;
+        |  }
+        |}
+        |""".stripMargin,
+      "Vault.sol"
+    ).moreCode(
+      """
+        |contract Base { uint256 internal counter; }
+        |""".stripMargin,
+      "Base.sol"
+    ).moreCode(
+      """
+        |import "./Base.sol";
+        |contract Child is Base {
+        |  function bump() public { counter += 1; }
+        |}
+        |""".stripMargin,
+      "Child.sol"
+    )
+
+    "lower a using-for call to a static library call with the receiver as first argument" in {
+      inside(cpg.call.nameExact("add").l) { case add :: Nil =>
+        add.methodFullName shouldBe "SafeMathLite.add:uint256(uint256,uint256)"
+        add.dispatchType shouldBe DispatchTypes.STATIC_DISPATCH
+        add.argument.code.l shouldBe List("a", "1")
+        add.typeFullName shouldBe "uint256"
+      }
+    }
+
+    "resolve calls on interface-typed receivers to the interface stub" in {
+      inside(cpg.call.nameExact("transfer").sortBy(_.lineNumber.get).l) { case viaCast :: viaMember :: Nil =>
+        viaCast.methodFullName shouldBe "IERC20.transfer:bool(address,uint256)"
+        viaCast.dispatchType shouldBe DispatchTypes.DYNAMIC_DISPATCH
+        viaCast.argument(0).code shouldBe "IERC20(t)"
+        viaMember.methodFullName shouldBe "IERC20.transfer:bool(address,uint256)"
+        viaMember.argument(0).code shouldBe "token"
+        viaCast.typeFullName shouldBe "bool"
+      }
+    }
+
+    "treat an unknown name in a contract with foreign bases as an inherited state variable" in {
+      inside(cpg.method.nameExact("bump").ast.isCall.nameExact(Operators.fieldAccess).l) { case access :: Nil =>
+        access.code shouldBe "counter"
+        access.argument(1).code shouldBe "this"
+      }
+    }
+  }
+}
+
+class SuperAndValueTypeTests extends Solidity2CpgSuite {
+  "super calls, bytes.concat and user-defined value types" should {
+    val cpg = code("""
+        |type Price is uint128;
+        |contract A { function f() public virtual returns (uint) { return 1; } }
+        |contract B { function g() public virtual returns (uint) { return 2; } }
+        |contract C is A, B {
+        |  function g() public override returns (uint) { return super.g() + 1; }
+        |  function h(bytes memory x, uint128 v) public returns (bytes memory) {
+        |    Price p = Price.wrap(v);
+        |    uint128 u = p.unwrap();
+        |    return bytes.concat(x, abi.encode(u));
+        |  }
+        |}
+        |""".stripMargin)
+
+    "resolve super.g() to the base that declares g, not the first base" in {
+      cpg.call.codeExact("super.g()").methodFullName.l shouldBe List("B.g:uint256()")
+    }
+
+    "lower bytes.concat to a built-in" in {
+      cpg.call.nameExact("concat").methodFullName.l shouldBe List("<builtin>.bytes.concat")
+    }
+
+    "lower wrap and unwrap of a user-defined value type to casts" in {
+      cpg.call.codeExact("Price.wrap(v)").l.map(c => (c.name, c.typeFullName)) shouldBe List((Operators.cast, "Price"))
+      cpg.call.codeExact("p.unwrap()").l.map(c => (c.name, c.typeFullName)) shouldBe List((Operators.cast, "uint128"))
     }
   }
 }

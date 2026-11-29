@@ -168,14 +168,17 @@ object Pipeline {
     case "JAVASRC"   => Seq("--fetch-dependencies")
     case "RUST"      => Seq("--expand-proc-macros")
     case "PYTHONSRC" => Seq("--venvDir", path.filter(_.nonEmpty).getOrElse(".venv"), "--ignoreVenvDir", "false")
+    // Solidity dependencies are plain sources (Foundry `lib/`, Hardhat `node_modules/`): nothing to pass, just do
+    // not exclude them (the bench harness excludes them by default)
+    case SolidityLanguage                                                     => Nil
     case "SWIFTSRC" | "KOTLIN" | "CSHARPSRC" | "GOLANG" | "JSSRC" | "RUBYSRC" => Nil
     case _                                                                    => Nil
   }
 
   private def parse(config: Main.Config, language: String, cpgPath: Path, outDir: Path): Cpg = {
     Files.deleteIfExists(cpgPath)
-    val depArgs = config.withDependencies.toSeq.flatMap(p => dependencyArgs(language, Some(p)))
-    if (config.withDependencies.isDefined && depArgs.isEmpty) {
+    val depArgs = if (config.withDependencies) dependencyArgs(language, config.dependenciesPath) else Nil
+    if (config.withDependencies && depArgs.isEmpty && language != SolidityLanguage) {
       log(s"--with-dependencies has no effect for $language (the frontend has no dependency mode)")
     }
     val effective = config.copy(frontendArgs = depArgs ++ config.frontendArgs)
