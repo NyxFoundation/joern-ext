@@ -57,7 +57,8 @@ Rules:
 Reading: `named` is the share of calls whose callee is known by full name (library stubs included);
 `call resolution` counts callees with a body (by full name or by a CALL edge) or a known built-in.
 Operators and the nameless or `<synthetic>` calls a frontend emits for its own lowering (pysrc2cpg's
-decorator application and constructor dispatch, for instance) are not counted as calls.
+decorator application and constructor dispatch, rust2cpg's `<tmp>N.into_iter()`/`next()` for `for`
+loops) are not counted as calls.
 The upstream frontends name most callees for Rust, PHP, Python and Java, but without the project's
 dependencies only a small share has a body. Ruby and JavaScript are weakest on both axes, which
 matches the maturity upstream reports. Entry points come from the framework models; `rustlings` has
@@ -80,6 +81,7 @@ get this from Joern's post-processing (`NaiveCallLinker`), which the metric now 
 | ------- | ---- | ------ |
 | laravel skeleton | PHP `--download-dependencies` (composer, Packagist) | known library methods 113 to 6988 (typed stubs); calls to bodies unchanged (0.01), since the packages are parsed as stubs |
 | axum examples | Rust `--expand-proc-macros` (cargo) | +66 derived methods, but unknown nodes 70 to 827 and named-callee ratio 0.99 to 0.85: the expanded code hits constructs rust2cpg does not lower yet. Not worth it today |
+| webgoat | Java `--fetch-dependencies` (Maven, whole checkout so that `pom.xml` is seen) | named-callee ratio 0.78 to 0.83 and type recovery 0.98 to 0.99 in 64 s; library methods get real signatures but no bodies, so `call resolution` does not move |
 | pygoat | Python venv parsed as input (`--with-dependencies=.venv`) | CPG grows to 5389 files / 121k methods, 4 min and 12 GB heap; for the project's own files call resolution 0.09 to 0.10, type recovery 0.63 to 0.59. Marginal |
 
 Conclusion: dependency intake is cheap for PHP and Java (stubs with real signatures, which the
