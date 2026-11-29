@@ -179,6 +179,13 @@ object SourcesAndSinks {
     "ruby",
     sources = List(
       IdentifierRule("request", "params", Set("params", "cookies", "request", "session")),
+      // rubysrc2cpg lowers the implicit receiver: `params[:id]` is `self.params[:id]`
+      MemberRule(
+        "request",
+        "params",
+        Set("self"),
+        Set("params", "cookies", "request", "session", "query_parameters", "request_parameters")
+      ),
       CallRule(
         "request",
         "params",
@@ -663,14 +670,13 @@ object SourcesAndSinks {
     Set("RUST"),
     "rust",
     sources = List(
+      // axum / actix extractors: `Query<T>`, `Path<T>`, `Json<T>`, `Form<T>` in any module path
       ParameterRule(
         "request",
         "extractor",
-        r(
-          "(?s).*(axum::extract|actix_web::web)::(Query|Path|Json|Form|Multipart|RawQuery|Bytes|String|Payload|Header).*"
-        )
+        r("(?s).*\b(Query|Path|Json|Form|Multipart|RawQuery|Payload|Bytes|TypedHeader)<.*")
       ),
-      ParameterRule("request", "extractor", r("(?s)^(Query|Path|Json|Form)<.*"))
+      ParameterRule("request", "extractor", r("(?s).*(axum::extract|actix_web::web)::.*"))
     ),
     sinks = List(
       CallRule(
@@ -750,7 +756,7 @@ object SourcesAndSinks {
         Some(r("(?s).*"))
       ),
       CallRule("selfdestruct", "selfdestruct", Set("selfdestruct", "suicide")),
-      CallRule("assembly", "mstore", Set("mstore", "mstore8", "return", "revert"), Some(r("(?s).*"))),
+      CallRule("assembly", "mstore", Set("mstore", "mstore8"), Some(r("(?s).*"))),
       CallRule("ether", "value", Set("<init>"), Some(r("(?s)new .*\\{value")))
     )
   )
