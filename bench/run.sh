@@ -38,7 +38,11 @@ jq -c '.projects[]' "$HERE/corpus.json" | while read -r project; do
   checkout="$WORK/$name"
   if [ ! -d "$checkout/.git" ]; then
     echo "== cloning $name ($ref)"
-    git clone --quiet --depth 1 --branch "$ref" "$url" "$checkout"
+    if ! git clone --quiet --depth 1 --branch "$ref" "$url" "$checkout"; then
+      echo "   clone failed, skipping"
+      jq -n --arg name "$name" --arg language "$language" '{project: $name, status: "clone-failed", language: $language}' > "$RESULTS/$name.json"
+      continue
+    fi
   fi
   commit=$(git -C "$checkout" rev-parse HEAD)
   out="$WORK/$name.out"

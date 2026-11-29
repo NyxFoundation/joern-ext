@@ -16,6 +16,12 @@ jobs:
           java-version: 21
           cache: sbt
       - uses: sbt/setup-sbt@v1
+      - name: Install the pinned Joern distribution (frontends that need native astgen binaries)
+        run: |
+          JOERN_VERSION=$(grep 'val joernVersion' build.sbt | sed 's/.*"\(.*\)"/\1/')
+          curl -fsSL "https://github.com/joernio/joern/releases/download/v${JOERN_VERSION}/joern-cli-linux-x86_64.zip" -o /tmp/joern-cli.zip
+          unzip -q /tmp/joern-cli.zip -d /opt/joern
+          echo "JOERN_HOME=/opt/joern/joern-cli" >> $GITHUB_ENV
       - name: Compile and test
         run: sbt -batch scalafmtCheckAll test
       - name: Stage the runner

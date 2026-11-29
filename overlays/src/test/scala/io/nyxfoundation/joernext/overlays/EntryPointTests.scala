@@ -52,7 +52,7 @@ class EntryPointTests extends AnyWordSpec with Matchers {
     "not apply to other languages" in {
       val cpg  = Cpg.empty
       val diff = Cpg.newDiffGraphBuilder
-      diff.addNode(NewMetaData().language("JAVASRC"))
+      diff.addNode(NewMetaData().language("FORTRAN"))
       flatgraph.DiffGraphApplier.applyDiff(cpg.graph, diff)
       FrameworkModels.applicable(cpg) shouldBe empty
     }

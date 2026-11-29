@@ -6,6 +6,10 @@ libraryDependencies ++= Seq(
   "io.joern"      %% "x2cpg"             % Versions.joern,
   "io.joern"      %% "dataflowengineoss" % Versions.joern,
   "io.joern"      %% "x2cpg"             % Versions.joern     % Test classifier "tests",
+  "io.joern"      %% "javasrc2cpg"       % Versions.joern     % Test,
+  "io.joern"      %% "pysrc2cpg"         % Versions.joern     % Test,
+  "io.joern"      %% "rubysrc2cpg"       % Versions.joern     % Test,
+  "io.joern"      %% "joern-cli"         % Versions.joern     % Test,
   "io.joern"      %% "semanticcpg"       % Versions.joern     % Test classifier "tests",
   "io.joern"      %% "dataflowengineoss" % Versions.joern     % Test classifier "tests",
   "org.scalatest" %% "scalatest"         % Versions.scalatest % Test

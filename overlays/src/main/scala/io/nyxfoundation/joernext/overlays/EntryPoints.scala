@@ -23,7 +23,8 @@ trait FrameworkModel {
 object FrameworkModels {
   val TagEntryPoint = "ENTRY_POINT"
 
-  val all: List[FrameworkModel] = List(SolidityModel)
+  val all: List[FrameworkModel] =
+    List(SolidityModel, RailsModel, PythonWebModel, JavaWebModel, ExpressModel, GoWebModel, AspNetModel)
 
   def applicable(cpg: Cpg): List[FrameworkModel] = all.filter(_.appliesTo(cpg))
 }

@@ -15,3 +15,6 @@ and Yul instructions `<yul>.<name>`.
 
 Semantics for widely used libraries (OpenZeppelin, Solmate, ...) belong here too and are candidates
 for upstreaming into Joern's `DefaultSemantics`.
+
+Joern ships default semantics for C and Java (`DefaultSemantics`); the runner applies them for every
+language and adds `<language>.semantics` from this directory when the file exists.

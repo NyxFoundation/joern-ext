@@ -14,10 +14,10 @@ mirroring the upstream split between `joernio/joern` and `joernio/astgen-monorep
 | Path | What | Status |
 | ---- | ---- | ------ |
 | `frontends/solidity2cpg` | Solidity frontend (`@solidity-parser/parser` via `solidityastgen`, no compiler needed) | first release: contracts, inheritance, modifiers, events/errors, Yul, tuple lowering, inherited-call resolution |
-| `overlays` | Framework models (`ENTRY_POINT` tags) as a Joern layer and a Joern plugin zip | Solidity model (`public`/`external`/`receive`/`fallback`, mutability) |
+| `overlays` | Framework models (`ENTRY_POINT` tags) as a Joern layer and a Joern plugin zip | Solidity, Rails, Flask/FastAPI/Django, Spring/JAX-RS/servlets, Express/Fastify, Go net/http/gin, ASP.NET (controllers and minimal APIs) |
 | `semantics` | Data-flow semantics in Joern's DSL, bundled per language and loadable per run | `solidity.semantics` (built-ins, ABI, low-level calls, Yul) |
-| `runner` | `joern-ext` CLI: parse, overlays, data flow, export, stats | in-process for Solidity, delegates to `joern-parse` for other languages |
-| `bench` | Corpus of open source projects and a script that collects `stats.json` per project | Solidity, Ruby, C#, Rust projects listed |
+| `runner` | `joern-ext` CLI: parse, overlays, data flow, export, stats | in-process for Solidity, Java, Python and Ruby (with Joern's post-processing); `joern-parse` of the pinned distribution for JavaScript, Go, C#, PHP, C/C++, Kotlin, Swift, Rust |
+| `bench` | Corpus of open source projects and a script that collects `stats.json` per project | Solidity, Ruby, JavaScript, Python, Java, C#, Rust projects pinned |
 | `docker` | Image with the pinned Joern distribution plus this repository's runner | `ghcr.io/nyxfoundation/joern-ext` |
 
 ## Build
@@ -49,9 +49,10 @@ joern-ext enrich --cpg out/cpg.bin --semantics my.semantics --export ddg --out o
 joern-ext stats --cpg out/cpg.bin
 ```
 
-`--language` defaults to the extension that occurs most often below `--in`. Solidity runs in-process;
-every other language needs a Joern distribution (`--joern-home` or `$JOERN_HOME`), which the Docker
-image provides:
+`--language` defaults to the extension that occurs most often below `--in`. Solidity, Java
+(`JAVASRC`), Python (`PYTHONSRC`) and Ruby (`RUBYSRC`) run in-process, including the type-recovery
+post-processing that `joern-parse` would apply. Every other language needs a Joern distribution
+(`--joern-home` or `$JOERN_HOME`), which the Docker image provides:
 
 ```bash
 docker run --rm -v "$PWD/contracts:/src" -v "$PWD/out:/out" ghcr.io/nyxfoundation/joern-ext:latest run --in /src --out /out --export pdg
@@ -59,6 +60,25 @@ docker run --rm -v "$PWD/contracts:/src" -v "$PWD/out:/out" ghcr.io/nyxfoundatio
 
 The CPG is a normal Joern CPG: `importCpg("out/cpg.bin")` in the Joern console works, and
 `cpg.method.where(_.tag.nameExact("ENTRY_POINT"))` lists the entry points.
+
+## Framework models
+
+An entry point is a method an outside party can reach. The frontend only knows the syntax; the
+framework decides reachability, so the models live in `overlays` as `FrameworkModel`s and tag
+methods with `ENTRY_POINT` whose value says why:
+
+| model | language | what it marks | tag value |
+| ----- | -------- | ------------- | --------- |
+| `solidity` | SOLIDITY | `public`/`external` functions, `receive`, `fallback` | `solidity:public:payable` |
+| `rails` | RUBYSRC | public actions of `*Controller` classes, matched against `config/routes.rb` (`get "/x", to: "c#a"`, `resources :x`) | `rails:GET /health`, `rails:resources users#index`, `rails:public C#a` |
+| `python-web` | PYTHONSRC | Flask/FastAPI route decorators, DRF `api_view`, Django `path()` with functions or `as_view()` classes | `flask:POST /x`, `django:b/ BView.get` |
+| `java-web` | JAVASRC | Spring `@*Mapping` methods, JAX-RS verbs, servlet `doGet` etc. | `spring:GET /users/{id}`, `jaxrs:POST`, `servlet:doGet` |
+| `express` | JSSRC | `app.get(path, handler)` style registrations (Express, Fastify, Koa, routers) | `express:GET /users` |
+| `go-web` | GOLANG | `http.HandleFunc`, `mux.Handle`, gin/echo/chi verbs | `go-web:HandleFunc /hello` |
+| `aspnet` | CSHARPSRC | actions of `ControllerBase`/`*Controller` classes with `[HttpGet]` etc., minimal APIs `app.MapGet` | `aspnet:GET {id}`, `aspnet:GET /ping` |
+
+Models match on names and literals, not on resolved types, so they work on CPGs built without
+dependencies. PHP (Laravel/Symfony routes) and Kotlin (Ktor) are not modelled yet.
 
 ## Decision rules
 

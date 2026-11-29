@@ -5,8 +5,15 @@ import io.joern.dataflowengineoss.layers.dataflows.*
 import io.joern.dataflowengineoss.semanticsloader.{FullNameSemantics, FullNameSemanticsParser, Semantics}
 import io.joern.joerncli.{CpgBasedTool, JoernExport}
 import io.joern.joerncli.JoernExport.{Format, Representation}
+import io.joern.javasrc2cpg.{Config as JavaConfig, JavaSrc2Cpg}
+import io.joern.pysrc2cpg.{Py2CpgOnFileSystem, Py2CpgOnFileSystemConfig}
+import io.joern.rubysrc2cpg.{Config as RubyConfig, RubySrc2Cpg}
 import io.joern.solidity2cpg.{Config as SolidityConfig, Solidity2Cpg}
-import io.joern.x2cpg.X2Cpg
+import io.joern.x2cpg.frontendspecific.{javasrc2cpg, pysrc2cpg, rubysrc2cpg}
+import io.joern.x2cpg.passes.frontend.XTypeRecoveryConfig
+import io.joern.x2cpg.{X2Cpg, X2CpgConfig, X2CpgFrontend}
+import io.shiftleft.semanticcpg.Overlays
+import io.shiftleft.semanticcpg.layers.LayerCreator
 import io.joern.x2cpg.layers.*
 import io.joern.x2cpg.report.{ReportMode, RunStatus, ScanReport}
 import io.nyxfoundation.joernext.overlays.FrameworkModelLayer
@@ -112,43 +119,75 @@ object Pipeline {
     }
   }
 
+  /** Frontends that run inside this JVM. Languages that need a native AST generator (JavaScript, Go, C#, Swift, Rust,
+    * ...) or a parser binary (PHP, C/C++) go through `joern-parse` of the Joern distribution.
+    */
+  private val inProcessFrontends: Map[String, () => X2CpgFrontend] = Map(
+    SolidityLanguage -> (() => new Solidity2Cpg()),
+    "JAVASRC"        -> (() => new JavaSrc2Cpg()),
+    "PYTHONSRC"      -> (() => new Py2CpgOnFileSystem()),
+    "RUBYSRC"        -> (() => new RubySrc2Cpg())
+  )
+
+  /** The frontend-specific post-processing (type recovery, import resolution, ...) that `joern-parse` applies. */
+  private def postProcessingLayer(language: String): Option[LayerCreator] = language match {
+    case "JAVASRC"   => Some(new javasrc2cpg.JavaPostProcessing(XTypeRecoveryConfig()))
+    case "PYTHONSRC" => Some(new pysrc2cpg.PythonPostProcessing(XTypeRecoveryConfig()))
+    case "RUBYSRC"   => Some(new rubysrc2cpg.RubyPostProcessing())
+    case _           => None
+  }
+
   private def parse(config: Main.Config, language: String, cpgPath: Path, outDir: Path): Cpg = {
     Files.deleteIfExists(cpgPath)
-    if (language == SolidityLanguage) {
-      val report         = new ScanReport()
-      var frontendConfig = SolidityConfig()
-        .withInputPath(config.input)
-        .withOutputPath(cpgPath.toString)
-        .withReportMode(ReportMode.Json(Some(outDir.resolve("report.json").toString)))
-      config.excludeRegex.foreach(r => frontendConfig = frontendConfig.withIgnoredFilesRegex(r))
-      val frontend = new Solidity2Cpg()
-      val result   = frontend.createCpg(frontendConfig, report)
-      report.finish(
-        "solidity2cpg",
-        Versions.joern,
-        frontendConfig,
-        if (result.isSuccess) RunStatus.Completed else RunStatus.Failed
-      )
-      result match {
-        case Success(cpg) => cpg
-        case Failure(e)   => throw new RuntimeException(s"solidity2cpg failed: ${e.getMessage}", e)
-      }
-    } else {
-      val home = config.joernHome.getOrElse {
-        throw new IllegalArgumentException(
-          s"language $language needs a Joern distribution: pass --joern-home or set JOERN_HOME"
-        )
-      }
-      val joernParse   = Paths.get(home).resolve("joern-parse").toString
-      val excludeArgs  = config.excludeRegex.toSeq.flatMap(r => Seq("--exclude-regex", r))
-      val frontendArgs = if (config.frontendArgs.nonEmpty) "--frontend-args" +: config.frontendArgs else Nil
-      val command      =
-        Seq(joernParse, "--language", language, config.input, "-o", cpgPath.toString) ++ excludeArgs ++ frontendArgs
-      log(s"running: ${command.mkString(" ")}")
-      val result = ExternalCommand.run(command).logIfFailed()
-      if (!result.successful) throw new RuntimeException(s"joern-parse failed for $language")
-      CpgBasedTool.loadFromFile(cpgPath.toString)
+    inProcessFrontends.get(language) match {
+      case Some(newFrontend) => parseInProcess(config, language, newFrontend(), cpgPath, outDir)
+      case None              => parseWithJoernParse(config, language, cpgPath)
     }
+  }
+
+  private def parseInProcess(
+    config: Main.Config,
+    language: String,
+    frontend: X2CpgFrontend,
+    cpgPath: Path,
+    outDir: Path
+  ): Cpg = {
+    val report                              = new ScanReport()
+    var frontendConfig: frontend.ConfigType = frontend.defaultConfig
+      .withInputPath(config.input)
+      .withOutputPath(cpgPath.toString)
+      .withReportMode(ReportMode.Json(Some(outDir.resolve("report.json").toString)))
+    config.excludeRegex.foreach(r => frontendConfig = frontendConfig.withIgnoredFilesRegex(r))
+    val frontendName = frontend.getClass.getSimpleName
+    log(s"running $frontendName in-process")
+    val result = frontend.createCpg(frontendConfig, report)
+    report.finish(
+      frontendName,
+      Versions.joern,
+      frontendConfig,
+      if (result.isSuccess) RunStatus.Completed else RunStatus.Failed
+    )
+    result match {
+      case Success(cpg) => cpg
+      case Failure(e)   => throw new RuntimeException(s"$frontendName failed: ${e.getMessage}", e)
+    }
+  }
+
+  private def parseWithJoernParse(config: Main.Config, language: String, cpgPath: Path): Cpg = {
+    val home = config.joernHome.getOrElse {
+      throw new IllegalArgumentException(
+        s"language $language needs a Joern distribution: pass --joern-home or set JOERN_HOME"
+      )
+    }
+    val joernParse   = Paths.get(home).resolve("joern-parse").toString
+    val excludeArgs  = config.excludeRegex.toSeq.flatMap(r => Seq("--exclude-regex", r))
+    val frontendArgs = if (config.frontendArgs.nonEmpty) "--frontend-args" +: config.frontendArgs else Nil
+    val command      =
+      Seq(joernParse, "--language", language, config.input, "-o", cpgPath.toString) ++ excludeArgs ++ frontendArgs
+    log(s"running: ${command.mkString(" ")}")
+    val result = ExternalCommand.run(command).logIfFailed()
+    if (!result.successful) throw new RuntimeException(s"joern-parse failed for $language")
+    CpgBasedTool.loadFromFile(cpgPath.toString)
   }
 
   /** Default Joern layers, the data-flow overlay with the language semantics, and the framework models. */
@@ -157,6 +196,11 @@ object Pipeline {
     val semantics = semanticsFor(config, language)
     log("applying base, control flow, type relations and call graph layers")
     X2Cpg.applyDefaultOverlays(cpg)
+    postProcessingLayer(language).filterNot(l => Overlays.appliedOverlays(cpg).contains(l.overlayName)).foreach {
+      layer =>
+        log(s"applying ${layer.overlayName}")
+        layer.run(context)
+    }
     if (config.dataflow) {
       log("applying the data-flow overlay")
       new OssDataFlow(new OssDataFlowOptions(config.maxNumberOfDefinitions, semantics)).run(context)

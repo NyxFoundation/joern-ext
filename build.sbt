@@ -22,7 +22,11 @@ ThisBuild / dependencyOverrides ++= Seq("com.google.guava" % "guava" % "33.5.0-j
 
 ThisBuild / resolvers ++= Seq(
   Resolver.mavenLocal,
-  "Sonatype OSS" at "https://oss.sonatype.org/content/repositories/public"
+  "Sonatype OSS" at "https://oss.sonatype.org/content/repositories/public",
+  // the javasrc2cpg dependency chain needs these, same as upstream joern/build.sbt
+  "Atlassian" at "https://packages.atlassian.com/mvn/maven-atlassian-external",
+  "Gradle Releases" at "https://repo.gradle.org/gradle/libs-releases/",
+  "Google Maven" at "https://maven.google.com/"
 )
 
 lazy val solidity2cpg = project.in(file("frontends/solidity2cpg"))

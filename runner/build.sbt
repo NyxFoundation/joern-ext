@@ -3,7 +3,11 @@ name := "joern-ext-runner"
 enablePlugins(JavaAppPackaging, LauncherJarPlugin)
 
 libraryDependencies ++= Seq(
-  "io.joern"         %% "joern-cli" % Versions.joern,
+  "io.joern"         %% "joern-cli"   % Versions.joern,
+  // frontends that run in-process (pure JVM, no native astgen): everything else goes through joern-parse
+  "io.joern"         %% "javasrc2cpg" % Versions.joern,
+  "io.joern"         %% "pysrc2cpg"   % Versions.joern,
+  "io.joern"         %% "rubysrc2cpg" % Versions.joern,
   "com.github.scopt" %% "scopt"     % Versions.scopt,
   "org.scalatest"    %% "scalatest" % Versions.scalatest % Test
 )
