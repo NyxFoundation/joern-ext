@@ -1,0 +1,557 @@
+package io.joern.solidity2cpg.astcreation
+
+import io.joern.solidity2cpg.SolidityDefines
+import io.joern.solidity2cpg.datastructures.CallableDecl
+import io.joern.solidity2cpg.parser.SolidityJsonAst.*
+import io.joern.solidity2cpg.parser.{ParserKeys, SolidityNodeInfo}
+import io.joern.x2cpg.{Ast, Defines, ValidationMode}
+import io.shiftleft.codepropertygraph.generated.{DispatchTypes, Operators}
+import io.shiftleft.codepropertygraph.generated.nodes.NewCall
+
+trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { this: AstCreator =>
+
+  protected def astForExpression(node: SolidityNodeInfo): Ast = node.node match {
+    case Identifier                => astForIdentifier(node)
+    case BinaryOperation           => astForBinaryOperation(node)
+    case UnaryOperation            => astForUnaryOperation(node)
+    case Conditional               => astForConditional(node)
+    case IndexAccess               => astForIndexAccess(node)
+    case IndexRangeAccess          => astForIndexRangeAccess(node)
+    case MemberAccess              => astForMemberAccess(node)
+    case FunctionCall              => astForFunctionCall(node)
+    case TupleExpression           => astForTuple(node)
+    case BooleanLiteral            => Ast(literalNode(node, node.code, "bool"))
+    case NumberLiteral             => Ast(literalNode(node, node.code, "uint256"))
+    case StringLiteral             => Ast(literalNode(node, node.code, "string"))
+    case HexLiteral                => Ast(literalNode(node, node.code, "bytes"))
+    case HexNumber | DecimalNumber => Ast(literalNode(node, node.code, "uint256"))
+    case ElementaryTypeName | UserDefinedTypeName | Mapping | ArrayTypeName | FunctionTypeName =>
+      Ast(typeRefNode(node, node.code, typeFullNameFor(node)))
+    case NewExpression       => astForNew(node, Nil, node.code)
+    case NameValueExpression => astForFunctionCallWithOptions(node, node, Nil, Nil)
+    case _                   => notHandledYet(node)
+  }
+
+  /** An identifier that refers to a local or parameter gets a REF edge; a state variable becomes `this.x`; anything
+    * else (globals like `msg`, contract and library names) is a plain identifier.
+    */
+  protected def astForIdentifier(node: SolidityNodeInfo): Ast = {
+    val name = node.str(ParserKeys.Name).getOrElse(node.code)
+    scope.lookupVariable(name) match {
+      case Some(_)                             => identifierAstFor(node, name, node.code, Defines.Any)
+      case None if scope.isStateVariable(name) =>
+        fieldAccessOnThis(node, name, scope.stateVariableType(name).getOrElse(Defines.Any), node.code)
+      case None =>
+        val typeFullName = name match {
+          case "this"  => scope.enclosingContract.map(_.fullName).getOrElse(Defines.Any)
+          case "super" => scope.enclosingContract.flatMap(_.baseContracts.headOption).getOrElse(Defines.Any)
+          case "now"   => "uint256"
+          case _       => Defines.Any
+        }
+        Ast(identifierNode(node, name, node.code, typeFullName))
+    }
+  }
+
+  /** Identifier with a REF edge to the local or parameter in scope, if any. The declared type wins over `typeHint`.
+    */
+  protected def identifierAstFor(node: SolidityNodeInfo, name: String, code: String, typeHint: String): Ast = {
+    scope.lookupVariable(name) match {
+      case Some(decl) =>
+        val typeFullName = scope.typeOfVariable(decl)
+        val identifier   = identifierNode(node, name, code, typeFullName)
+        Ast(identifier).withRefEdge(identifier, decl)
+      case None => Ast(identifierNode(node, name, code, typeHint))
+    }
+  }
+
+  /** `x` for a state variable `x` is `this.x`, code kept as written. */
+  protected def fieldAccessOnThis(node: SolidityNodeInfo, name: String, typeFullName: String, code: String): Ast = {
+    val contractType = scope.enclosingContract.map(_.fullName).getOrElse(Defines.Any)
+    val thisAst      = Ast(identifierNode(node, "this", "this", contractType))
+    fieldAccessAst(node, node, thisAst, code, name, typeFullName)
+  }
+
+  private val binaryOperators: Map[String, String] = Map(
+    "+"   -> Operators.addition,
+    "-"   -> Operators.subtraction,
+    "*"   -> Operators.multiplication,
+    "/"   -> Operators.division,
+    "%"   -> Operators.modulo,
+    "**"  -> SolidityDefines.OperatorExponentiation,
+    "<<"  -> Operators.shiftLeft,
+    ">>"  -> Operators.arithmeticShiftRight,
+    "&&"  -> Operators.logicalAnd,
+    "||"  -> Operators.logicalOr,
+    "&"   -> Operators.and,
+    "|"   -> Operators.or,
+    "^"   -> Operators.xor,
+    "<"   -> Operators.lessThan,
+    ">"   -> Operators.greaterThan,
+    "<="  -> Operators.lessEqualsThan,
+    ">="  -> Operators.greaterEqualsThan,
+    "=="  -> Operators.equals,
+    "!="  -> Operators.notEquals,
+    "="   -> Operators.assignment,
+    "+="  -> Operators.assignmentPlus,
+    "-="  -> Operators.assignmentMinus,
+    "*="  -> Operators.assignmentMultiplication,
+    "/="  -> Operators.assignmentDivision,
+    "%="  -> Operators.assignmentModulo,
+    "<<=" -> Operators.assignmentShiftLeft,
+    ">>=" -> Operators.assignmentArithmeticShiftRight,
+    "&="  -> Operators.assignmentAnd,
+    "|="  -> Operators.assignmentOr,
+    "^="  -> Operators.assignmentXor
+  )
+
+  private val booleanOperators = Set("&&", "||", "<", ">", "<=", ">=", "==", "!=")
+
+  private def astForBinaryOperation(node: SolidityNodeInfo): Ast = {
+    val operator = node.str(ParserKeys.Operator).getOrElse("")
+    val left     = node.field(ParserKeys.Left).map(createNodeInfo)
+    val right    = node.field(ParserKeys.Right).map(createNodeInfo)
+    (operator, left, right) match {
+      case ("=", Some(lhs), Some(rhs)) if is(lhs, TupleExpression) && !lhs.bool(ParserKeys.IsArray) =>
+        astForTupleAssignmentExpression(node, lhs, rhs)
+      case (op, Some(lhs), Some(rhs)) =>
+        val opName       = binaryOperators.getOrElse(op, s"<operator>.unknown($op)")
+        val lhsAst       = astForExpression(lhs)
+        val rhsAst       = astForExpression(rhs)
+        val typeFullName =
+          if (booleanOperators.contains(op)) "bool"
+          else rootTypeOf(lhsAst).filterNot(_ == Defines.Any).orElse(rootTypeOf(rhsAst)).getOrElse(Defines.Any)
+        callAst(operatorCallNode(node, node.code, opName, Some(typeFullName)), Seq(lhsAst, rhsAst))
+      case _ => notHandledYet(node)
+    }
+  }
+
+  /** `(a, b) = rhs` as an expression statement: lowered like a tuple declaration, wrapped in a block. */
+  private def astForTupleAssignmentExpression(
+    node: SolidityNodeInfo,
+    lhs: SolidityNodeInfo,
+    rhs: SolidityNodeInfo
+  ): Ast = {
+    val components = lhs.arr(ParserKeys.Components).map(c => Option(c).filterNot(_.isNull).map(createNodeInfo))
+    val targets    = components.map(_.flatMap { component =>
+      component.node match {
+        case Identifier =>
+          val name         = component.str(ParserKeys.Name).getOrElse(component.code)
+          val typeFullName =
+            scope
+              .lookupVariable(name)
+              .map(scope.typeOfVariable)
+              .orElse(scope.stateVariableType(name))
+              .getOrElse(Defines.Any)
+          Some((component, name, typeFullName))
+        case _ => None
+      }
+    })
+    val rhsAst = astForExpression(rhs)
+    val asts   = astsForTupleAssignment(node, targets, rhsAst, rhs.code)
+    blockAst(blockNode(node, node.code, Defines.Any), asts.toList)
+  }
+
+  private def astForUnaryOperation(node: SolidityNodeInfo): Ast = {
+    val operator = node.str(ParserKeys.Operator).getOrElse("")
+    val isPrefix = node.bool(ParserKeys.IsPrefix)
+    val opName   = (operator, isPrefix) match {
+      case ("!", _)      => Operators.logicalNot
+      case ("-", _)      => Operators.minus
+      case ("+", _)      => Operators.plus
+      case ("~", _)      => Operators.not
+      case ("++", true)  => Operators.preIncrement
+      case ("++", false) => Operators.postIncrement
+      case ("--", true)  => Operators.preDecrement
+      case ("--", false) => Operators.postDecrement
+      case ("delete", _) => SolidityDefines.OperatorDelete
+      case (other, _)    => s"<operator>.unknown($other)"
+    }
+    val operand      = node.field(ParserKeys.SubExpression).map(createNodeInfo).map(astForExpression).toSeq
+    val typeFullName =
+      if (opName == Operators.logicalNot) "bool" else operand.headOption.flatMap(rootTypeOf).getOrElse(Defines.Any)
+    callAst(operatorCallNode(node, node.code, opName, Some(typeFullName)), operand)
+  }
+
+  private def astForConditional(node: SolidityNodeInfo): Ast = {
+    val condition    = node.field(ParserKeys.Condition).map(createNodeInfo).map(astForExpression)
+    val trueExpr     = node.field(ParserKeys.TrueExpression).map(createNodeInfo).map(astForExpression)
+    val falseExpr    = node.field(ParserKeys.FalseExpression).map(createNodeInfo).map(astForExpression)
+    val typeFullName = trueExpr.flatMap(rootTypeOf).getOrElse(Defines.Any)
+    callAst(
+      operatorCallNode(node, node.code, Operators.conditional, Some(typeFullName)),
+      (condition ++ trueExpr ++ falseExpr).toSeq
+    )
+  }
+
+  private def astForIndexAccess(node: SolidityNodeInfo): Ast = {
+    val base         = node.field(ParserKeys.Base).map(createNodeInfo).map(astForExpression)
+    val index        = node.field(ParserKeys.Index).map(createNodeInfo).map(astForExpression)
+    val typeFullName = base.flatMap(rootTypeOf).map(elementTypeOf).getOrElse(Defines.Any)
+    callAst(operatorCallNode(node, node.code, Operators.indexAccess, Some(typeFullName)), (base ++ index).toSeq)
+  }
+
+  /** `mapping(K=>V)` -> `V`; `T[]` -> `T`; anything else -> ANY */
+  private def elementTypeOf(typeFullName: String): String = {
+    if (typeFullName.startsWith("mapping(") && typeFullName.endsWith(")")) {
+      val inner = typeFullName.stripPrefix("mapping(").stripSuffix(")")
+      inner.indexOf("=>") match {
+        case -1 => Defines.Any
+        case i  => inner.substring(i + 2)
+      }
+    } else if (typeFullName.endsWith("]")) {
+      typeFullName.substring(0, typeFullName.lastIndexOf('['))
+    } else if (typeFullName == "bytes") "bytes1"
+    else Defines.Any
+  }
+
+  private def astForIndexRangeAccess(node: SolidityNodeInfo): Ast = {
+    val base         = node.field(ParserKeys.Base).map(createNodeInfo).map(astForExpression)
+    val start        = node.field(ParserKeys.IndexStart).map(createNodeInfo).map(astForExpression)
+    val end          = node.field(ParserKeys.IndexEnd).map(createNodeInfo).map(astForExpression)
+    val typeFullName = base.flatMap(rootTypeOf).getOrElse(Defines.Any)
+    callAst(
+      operatorCallNode(node, node.code, SolidityDefines.OperatorIndexRangeAccess, Some(typeFullName)),
+      (base ++ start ++ end).toSeq
+    )
+  }
+
+  private def astForMemberAccess(node: SolidityNodeInfo): Ast = {
+    val expression = node.field(ParserKeys.Expression).map(createNodeInfo)
+    val memberName = node.str(ParserKeys.MemberName).getOrElse("")
+    expression match {
+      case Some(base) =>
+        val baseAst      = astForExpression(base)
+        val baseName     = base.str(ParserKeys.Name).getOrElse("")
+        val typeFullName = SolidityDefines.GlobalMembers
+          .get(s"$baseName.$memberName")
+          .orElse(SolidityDefines.AddressMembers.get(memberName))
+          .orElse(Option.when(memberName == "length")("uint256"))
+          .orElse(Option.when(memberName == "selector")("bytes4"))
+          .orElse(scope.nestedTypeFullName(baseName).map(_ => baseName).filter(_ => false))
+          .getOrElse(Defines.Any)
+        fieldAccessAst(node, node, baseAst, node.code, memberName, typeFullName)
+      case None => notHandledYet(node)
+    }
+  }
+
+  private def astForTuple(node: SolidityNodeInfo): Ast = {
+    val components = node.arr(ParserKeys.Components).map(c => Option(c).filterNot(_.isNull).map(createNodeInfo))
+    if (node.bool(ParserKeys.IsArray)) {
+      callAst(
+        operatorCallNode(node, node.code, Operators.arrayInitializer, Some(Defines.Any)),
+        components.flatten.map(astForExpression)
+      )
+    } else {
+      components match {
+        case Seq(Some(single)) => astForExpression(single)
+        case _                 =>
+          callAst(
+            operatorCallNode(node, node.code, SolidityDefines.OperatorTupleLiteral, Some(Defines.Any)),
+            components.flatten.map(astForExpression)
+          )
+      }
+    }
+  }
+
+  // ---- calls -------------------------------------------------------------------------------------------------------
+
+  protected def astForFunctionCall(node: SolidityNodeInfo): Ast = {
+    val callee = nullSafeNodeInfo(node.field(ParserKeys.Expression))
+    val args   = node.arr(ParserKeys.Arguments).map(createNodeInfo)
+    val names  = node.arr(ParserKeys.Names).flatMap(_.strOpt)
+    callee.node match {
+      case NameValueExpression => astForFunctionCallWithOptions(node, callee, args, names)
+      case _                   => astForCallee(node, callee, args, names, Nil)
+    }
+  }
+
+  /** `f{value: 1, gas: 2}(x)`: the options become named arguments after the regular ones. */
+  private def astForFunctionCallWithOptions(
+    node: SolidityNodeInfo,
+    nameValue: SolidityNodeInfo,
+    args: Seq[SolidityNodeInfo],
+    names: Seq[String]
+  ): Ast = {
+    val callee     = nullSafeNodeInfo(nameValue.field(ParserKeys.Expression))
+    val options    = nameValue.field(ParserKeys.Arguments).map(createNodeInfo)
+    val optionArgs = options.toSeq.flatMap { list =>
+      val optionNames  = list.arr(ParserKeys.Names).flatMap(_.strOpt)
+      val optionValues = list.arr(ParserKeys.Arguments).map(createNodeInfo)
+      optionNames.zip(optionValues)
+    }
+    astForCallee(node, callee, args, names, optionArgs)
+  }
+
+  private def astForCallee(
+    node: SolidityNodeInfo,
+    callee: SolidityNodeInfo,
+    args: Seq[SolidityNodeInfo],
+    argNames: Seq[String],
+    options: Seq[(String, SolidityNodeInfo)]
+  ): Ast = {
+    def argAsts: Seq[Ast] = {
+      val regular = args.zipWithIndex.map { case (arg, i) =>
+        withArgName(astForExpression(arg), argNames.lift(i))
+      }
+      val optional = options.map { case (name, value) => withArgName(astForExpression(value), Some(name)) }
+      regular ++ optional
+    }
+
+    callee.node match {
+      case NewExpression => astForNew(callee, argAsts, node.code)
+
+      case ElementaryTypeName =>
+        astForCast(node, typeFullNameFor(callee), argAsts)
+
+      case Identifier =>
+        val name = callee.str(ParserKeys.Name).getOrElse("")
+        if (SolidityDefines.isElementaryTypeName(name)) {
+          astForCast(node, SolidityDefines.normalizeElementaryType(name), argAsts)
+        } else if (SolidityDefines.BuiltinFunctions.contains(name) && scope.lookupVariable(name).isEmpty) {
+          val call = callNode(
+            node,
+            node.code,
+            name,
+            SolidityDefines.builtin(name),
+            DispatchTypes.STATIC_DISPATCH,
+            Some(""),
+            Some(SolidityDefines.BuiltinFunctions(name))
+          )
+          callAst(call, argAsts)
+        } else {
+          scope.lookupCallable(
+            name,
+            args.size,
+            Set(CallableDecl.Function, CallableDecl.Event, CallableDecl.Error)
+          ) match {
+            case Some(decl) =>
+              val call = callNode(
+                node,
+                node.code,
+                name,
+                decl.fullName,
+                DispatchTypes.STATIC_DISPATCH,
+                Some(decl.signature),
+                Some(returnTypeFromSignature(decl.signature))
+              )
+              callAst(call, argAsts)
+            case None if scope.lookupVariable(name).isDefined =>
+              // call through a function-typed variable
+              val receiver = astForIdentifier(callee)
+              val call     = callNode(
+                node,
+                node.code,
+                name,
+                Defines.DynamicCallUnknownFullName,
+                DispatchTypes.DYNAMIC_DISPATCH,
+                Some(""),
+                Some(Defines.Any)
+              )
+              callAst(call, argAsts, receiver = Some(receiver))
+            case None
+                if scope
+                  .isKnownType(name) || scope.nestedTypeFullName(name).isDefined || name.headOption.exists(_.isUpper) =>
+              // `IERC20(addr)`, `MyStruct(1, 2)`, `Price.wrap(x)`: a conversion to (or construction of) a type
+              astForCast(node, scope.nestedTypeFullName(name).getOrElse(name), argAsts)
+            case None =>
+              val call = callNode(
+                node,
+                node.code,
+                name,
+                s"${Defines.UnresolvedNamespace}.$name:${Defines.UnresolvedSignature}(${args.size})",
+                DispatchTypes.STATIC_DISPATCH,
+                Some(""),
+                Some(Defines.Any)
+              )
+              callAst(call, argAsts)
+          }
+        }
+
+      case MemberAccess =>
+        astForMemberCall(node, callee, args.size, argAsts)
+
+      case _ =>
+        // e.g. `(cond ? f : g)(x)` or a call on another call's result
+        val receiver = astForExpression(callee)
+        val call     = callNode(
+          node,
+          node.code,
+          callee.code,
+          Defines.DynamicCallUnknownFullName,
+          DispatchTypes.DYNAMIC_DISPATCH,
+          Some(""),
+          Some(Defines.Any)
+        )
+        callAst(call, argAsts, receiver = Some(receiver))
+    }
+  }
+
+  /** `emit E(..)` / `revert Err(..)`: a call resolved against the events or errors of the contract. */
+  protected def astForCallTo(call: SolidityNodeInfo, kinds: Set[String], code: String): Ast = {
+    val callee = nullSafeNodeInfo(call.field(ParserKeys.Expression))
+    val args   = call.arr(ParserKeys.Arguments).map(createNodeInfo)
+    val name   = callee.node match {
+      case Identifier   => callee.str(ParserKeys.Name).getOrElse(callee.code)
+      case MemberAccess => callee.str(ParserKeys.MemberName).getOrElse(callee.code)
+      case _            => callee.code
+    }
+    val (fullName, signature) = scope.lookupCallable(name, args.size, kinds) match {
+      case Some(decl) => (decl.fullName, decl.signature)
+      case None       =>
+        val owner = callee.node match {
+          case MemberAccess =>
+            callee
+              .field(ParserKeys.Expression)
+              .map(createNodeInfo)
+              .flatMap(_.str(ParserKeys.Name))
+              .getOrElse(Defines.UnresolvedNamespace)
+          case _ => Defines.UnresolvedNamespace
+        }
+        (s"$owner.$name:${Defines.UnresolvedSignature}(${args.size})", "")
+    }
+    val callNode_ =
+      callNode(call, code, name, fullName, DispatchTypes.STATIC_DISPATCH, Some(signature), Some(SolidityDefines.Void))
+    callAst(callNode_, args.map(astForExpression))
+  }
+
+  private def astForMemberCall(
+    node: SolidityNodeInfo,
+    callee: SolidityNodeInfo,
+    argCount: Int,
+    argAsts: => Seq[Ast]
+  ): Ast = {
+    val base           = nullSafeNodeInfo(callee.field(ParserKeys.Expression))
+    val memberName     = callee.str(ParserKeys.MemberName).getOrElse("")
+    val baseName       = if (is(base, Identifier)) base.str(ParserKeys.Name).getOrElse("") else ""
+    val baseIsVariable =
+      baseName.nonEmpty && (scope.lookupVariable(baseName).isDefined || scope.isStateVariable(baseName))
+
+    def unresolved(owner: String) = s"$owner.$memberName:${Defines.UnresolvedSignature}($argCount)"
+
+    if (baseName == "abi" && !baseIsVariable) {
+      val call = callNode(
+        node,
+        node.code,
+        memberName,
+        SolidityDefines.builtin(s"abi.$memberName"),
+        DispatchTypes.STATIC_DISPATCH,
+        Some(""),
+        Some(SolidityDefines.AbiFunctions.getOrElse(memberName, Defines.Any))
+      )
+      callAst(call, argAsts)
+    } else if (baseName == "this" && !baseIsVariable) {
+      val owner = scope.enclosingContract.map(_.fullName).getOrElse(Defines.UnresolvedNamespace)
+      val call  = callNode(
+        node,
+        node.code,
+        memberName,
+        unresolved(owner),
+        DispatchTypes.STATIC_DISPATCH,
+        Some(""),
+        Some(Defines.Any)
+      )
+      callAst(call, argAsts, base = Some(astForIdentifier(base)))
+    } else if (baseName == "super" && !baseIsVariable) {
+      val owner = scope.enclosingContract.flatMap(_.baseContracts.headOption).getOrElse(Defines.UnresolvedNamespace)
+      val call  = callNode(
+        node,
+        node.code,
+        memberName,
+        unresolved(owner),
+        DispatchTypes.STATIC_DISPATCH,
+        Some(""),
+        Some(Defines.Any)
+      )
+      callAst(call, argAsts, base = Some(astForIdentifier(base)))
+    } else if (SolidityDefines.AddressFunctions.contains(memberName)) {
+      val baseAst = astForExpression(base)
+      val call    = callNode(
+        node,
+        node.code,
+        memberName,
+        SolidityDefines.builtin(s"address.$memberName"),
+        DispatchTypes.DYNAMIC_DISPATCH,
+        Some(""),
+        Some(SolidityDefines.AddressFunctions(memberName))
+      )
+      callAst(call, argAsts, base = Some(baseAst))
+    } else if (SolidityDefines.ArrayFunctions.contains(memberName)) {
+      val baseAst = astForExpression(base)
+      val call    = callNode(
+        node,
+        node.code,
+        memberName,
+        SolidityDefines.builtin(s"array.$memberName"),
+        DispatchTypes.DYNAMIC_DISPATCH,
+        Some(""),
+        Some(Defines.Any)
+      )
+      callAst(call, argAsts, base = Some(baseAst))
+    } else if (
+      baseName.nonEmpty && !baseIsVariable && (scope.isKnownType(baseName) || baseName.headOption.exists(_.isUpper))
+    ) {
+      // `Lib.f(x)` or `OtherContract.f(x)`: a static call into another type
+      val call = callNode(
+        node,
+        node.code,
+        memberName,
+        unresolved(baseName),
+        DispatchTypes.STATIC_DISPATCH,
+        Some(""),
+        Some(Defines.Any),
+        staticReceiver = Some(baseName)
+      )
+      callAst(call, argAsts)
+    } else {
+      // `x.f(y)`: a call on a value; `using L for T` and interface calls are resolved later if at all
+      val baseAst = astForExpression(base)
+      val call    = callNode(
+        node,
+        node.code,
+        memberName,
+        unresolved(Defines.UnresolvedNamespace),
+        DispatchTypes.DYNAMIC_DISPATCH,
+        Some(""),
+        Some(Defines.Any)
+      )
+      callAst(call, argAsts, base = Some(baseAst))
+    }
+  }
+
+  private def astForCast(node: SolidityNodeInfo, typeFullName: String, argAsts: Seq[Ast]): Ast = {
+    val call    = operatorCallNode(node, node.code, Operators.cast, Some(typeFullName))
+    val typeRef = Ast(typeRefNode(node, typeFullName, typeFullName))
+    callAst(call, typeRef +: argAsts)
+  }
+
+  /** `new C(args)` is `C.<init>`; `new T[](n)` is `<operator>.alloc`. */
+  private def astForNew(newExpr: SolidityNodeInfo, argAsts: Seq[Ast], code: String): Ast = {
+    val typeName     = nullSafeNodeInfo(newExpr.field(ParserKeys.TypeName))
+    val typeFullName = typeFullNameFor(typeName)
+    typeName.node match {
+      case UserDefinedTypeName =>
+        val call = callNode(
+          newExpr,
+          code,
+          SolidityDefines.ConstructorName,
+          s"$typeFullName.${SolidityDefines.ConstructorName}:${Defines.UnresolvedSignature}(${argAsts.size})",
+          DispatchTypes.STATIC_DISPATCH,
+          Some(""),
+          Some(typeFullName)
+        )
+        callAst(call, argAsts)
+      case _ =>
+        callAst(operatorCallNode(newExpr, code, Operators.alloc, Some(typeFullName)), argAsts)
+    }
+  }
+
+  private def returnTypeFromSignature(signature: String): String = {
+    val index = signature.indexOf('(')
+    if (signature.startsWith("(")) {
+      // tuple return type `(a,b)(params)`: find the matching close paren
+      val close = signature.indexOf(")(")
+      if (close > 0) signature.substring(0, close + 1) else Defines.Any
+    } else if (index > 0) signature.substring(0, index)
+    else Defines.Any
+  }
+}

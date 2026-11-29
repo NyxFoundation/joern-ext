@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: sbt
+      - uses: sbt/setup-sbt@v1
+      - name: Compile and test
+        run: sbt -batch scalafmtCheckAll test
+      - name: Stage the runner
+        run: sbt -batch runner/stage
+      - name: Smoke test the runner on the test fixtures
+        run: |
+          mkdir -p /tmp/smoke/src
+          cat > /tmp/smoke/src/Bank.sol <<'SOL'
+          contract Bank {
+            mapping(address => uint) balances;
+            function withdraw(address payable to, uint amount) external {
+              (bool ok, ) = to.call{value: amount}("");
+              require(ok);
+              balances[msg.sender] -= amount;
+            }
+          }
+          SOL
+          runner/target/universal/stage/bin/joern-ext run --in /tmp/smoke/src --out /tmp/smoke/out --export pdg --export cpg14
+          test -f /tmp/smoke/out/cpg.bin
+          test -f /tmp/smoke/out/stats.json
+          cat /tmp/smoke/out/stats.json
+          ls /tmp/smoke/out/export/pdg | head

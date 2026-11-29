@@ -1,0 +1,108 @@
+# joern-ext
+
+Extensions to [Joern](https://joern.io) maintained by NyxFoundation: language frontends Joern does not
+ship, framework models that mark entry points, data-flow semantics for built-ins and libraries, a
+runner that applies all of it in one command, and a bench harness to measure frontends on real code.
+
+Joern itself is **not forked**. Everything here builds against the Joern artifacts published to Maven
+Central and is pinned to one upstream release (`joernVersion` in `build.sbt`). The native AST
+generators live in [NyxFoundation/joern-astgen](https://github.com/NyxFoundation/joern-astgen),
+mirroring the upstream split between `joernio/joern` and `joernio/astgen-monorepo`.
+
+## Layout
+
+| Path | What | Status |
+| ---- | ---- | ------ |
+| `frontends/solidity2cpg` | Solidity frontend (`@solidity-parser/parser` via `solidityastgen`, no compiler needed) | first release: contracts, inheritance, modifiers, events/errors, Yul, tuple lowering, inherited-call resolution |
+| `overlays` | Framework models (`ENTRY_POINT` tags) as a Joern layer and a Joern plugin zip | Solidity model (`public`/`external`/`receive`/`fallback`, mutability) |
+| `semantics` | Data-flow semantics in Joern's DSL, bundled per language and loadable per run | `solidity.semantics` (built-ins, ABI, low-level calls, Yul) |
+| `runner` | `joern-ext` CLI: parse, overlays, data flow, export, stats | in-process for Solidity, delegates to `joern-parse` for other languages |
+| `bench` | Corpus of open source projects and a script that collects `stats.json` per project | Solidity, Ruby, C#, Rust projects listed |
+| `docker` | Image with the pinned Joern distribution plus this repository's runner | `ghcr.io/nyxfoundation/joern-ext` |
+
+## Build
+
+Requires JDK 21 and sbt (the build itself fetches sbt 1.11.7).
+
+```bash
+sbt test                 # all modules; downloads solidityastgen from joern-astgen releases
+sbt runner/stage         # runner/target/universal/stage/bin/joern-ext
+sbt solidity2cpg/stage   # the frontend on its own (frontends/solidity2cpg/target/universal/stage)
+sbt overlays/pluginZip   # overlays/target/joernext-joern-ext-overlays-<version>.zip for `joern --add-plugin`
+```
+
+The `solidityastgen` binary is downloaded at build time from the release pinned in
+`frontends/solidity2cpg/src/main/resources/application.conf`. Set `SOLIDITY_ASTGEN_BIN` to a locally
+built binary (or put `solidityastgen` on the PATH) to skip the download, e.g. while developing the
+generator.
+
+## Run
+
+```bash
+joern-ext run --in contracts/ --out out/ --export pdg --export cpg14
+#   out/cpg.bin       the CPG with base layers, data flow and framework models applied
+#   out/report.json   files processed and non-fatal problems (Joern scan report)
+#   out/stats.json    counts and ratios, see bench/README.md
+#   out/export/pdg/   one .dot per method
+joern-ext run --in app/ --language RUBYSRC --joern-home /opt/joern/joern-cli --out out/
+joern-ext enrich --cpg out/cpg.bin --semantics my.semantics --export ddg --out out/
+joern-ext stats --cpg out/cpg.bin
+```
+
+`--language` defaults to the extension that occurs most often below `--in`. Solidity runs in-process;
+every other language needs a Joern distribution (`--joern-home` or `$JOERN_HOME`), which the Docker
+image provides:
+
+```bash
+docker run --rm -v "$PWD/contracts:/src" -v "$PWD/out:/out" ghcr.io/nyxfoundation/joern-ext:latest run --in /src --out /out --export pdg
+```
+
+The CPG is a normal Joern CPG: `importCpg("out/cpg.bin")` in the Joern console works, and
+`cpg.method.where(_.tag.nameExact("ENTRY_POINT"))` lists the entry points.
+
+## Decision rules
+
+- **Bug or improvement in an upstream frontend** (Ruby, C#, Rust, ...): pull request to
+  `joernio/joern` first. A patched copy of a frontend is added here only while such a PR is pending
+  or was declined, as a snapshot at the pinned version plus patches.
+- **New language**: built here, offered upstream once it reaches the maturity upstream calls
+  "Medium". Solidity is the first.
+- **Framework models and semantics**: here. Semantics for widely used libraries are candidates for
+  Joern's `DefaultSemantics`.
+- **Changes to the CPG schema or the query engine**: the only reason to fork, and it would mean
+  forking `ShiftLeftSecurity/codepropertygraph` as well. Decided case by case.
+
+## Versions
+
+- `build.sbt` pins `joernVersion` and `cpgVersion`; `./updateDependencies.sh` moves both to the
+  latest release and the `bump-joern` workflow opens a weekly pull request when tests pass.
+- Releases are tagged `vX.Y.Z`; the Docker image is also tagged `vX.Y.Z-joern<joernVersion>`.
+- `frontends/solidity2cpg/src/main/resources/application.conf` pins the `solidityastgen` release.
+
+## solidity2cpg in short
+
+- `contract`, `library`, `interface` and `abstract contract` are `TYPE_DECL`s whose full name is the
+  contract name; `inheritsFromTypeFullName` lists the bases, so Joern's `TypeHierarchyPass` links them.
+- Functions are `C.f:<returnType>(<paramTypes>)`; constructors `C.<init>`, `receive`, `fallback`.
+  Visibility is a `MODIFIER`, mutability (`payable`, `view`, `pure`) and `override` are `ANNOTATION`s.
+- A modifier is a method; `function f() onlyOwner` calls `onlyOwner()` at the start of the body.
+- Events and custom errors are method stubs; `emit E(x)` and `revert Err(x)` call them.
+- State variables are `MEMBER`s, read and written as `this.x`; initializers go to `<clinit>`.
+- Built-ins are `<builtin>.require`, `<builtin>.keccak256`, `<builtin>.abi.encode`,
+  `<builtin>.address.call` (receiver as argument 0, `value`/`gas` as named arguments), ...
+- Casts and type conversions are `<operator>.cast`; `new C(..)` is `C.<init>`; `new T[](n)` is
+  `<operator>.alloc`.
+- `(a, b) = f()` is lowered to `tmp = f(); a = tmp[0]; b = tmp[1]` so that each target is a
+  definition for the data-flow engine.
+- Yul: instructions are `<yul>.<name>` calls, `let` bindings are locals, Yul functions are nested
+  methods.
+- Calls to functions of base contracts and to libraries by name are resolved after AST creation
+  (`InheritedCallResolutionPass`); state variables of bases declared in the same file are resolved.
+
+Known gaps: `using L for T` member calls stay dynamic and unresolved; state variables inherited from
+contracts in other files are plain identifiers; `super.f()` resolves from the first base; no type
+inference beyond declared types and literals.
+
+## License
+
+Apache-2.0.

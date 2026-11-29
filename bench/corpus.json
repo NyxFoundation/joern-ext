@@ -1,0 +1,12 @@
+{
+  "comment": "Open source projects used to measure the frontends. Only public code: never add client code or private repositories.",
+  "projects": [
+    {"name": "openzeppelin-contracts", "language": "SOLIDITY", "url": "https://github.com/OpenZeppelin/openzeppelin-contracts", "ref": "v5.1.0", "subdir": "contracts"},
+    {"name": "uniswap-v2-core", "language": "SOLIDITY", "url": "https://github.com/Uniswap/v2-core", "ref": "v1.0.1", "subdir": "contracts"},
+    {"name": "solmate", "language": "SOLIDITY", "url": "https://github.com/transmissions11/solmate", "ref": "v7", "subdir": "src"},
+    {"name": "damn-vulnerable-defi", "language": "SOLIDITY", "url": "https://github.com/theredguild/damn-vulnerable-defi", "ref": "v4.1.0", "subdir": "src"},
+    {"name": "railsgoat", "language": "RUBYSRC", "url": "https://github.com/OWASP/railsgoat", "ref": "master", "subdir": "."},
+    {"name": "webgoat.net", "language": "CSHARPSRC", "url": "https://github.com/OWASP/WebGoat.NET", "ref": "master", "subdir": "."},
+    {"name": "rustlings", "language": "RUST", "url": "https://github.com/rust-lang/rustlings", "ref": "v6.4.0", "subdir": "."}
+  ]
+}

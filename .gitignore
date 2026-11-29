@@ -1,0 +1,15 @@
+target/
+project/target/
+project/project/
+.bsp/
+.idea/
+.metals/
+.bloop/
+.vscode/
+*.log
+frontends/*/bin/astgen/
+bench/work/
+bench/results/*.json
+docker/joern-cli/
+*.class
+.DS_Store

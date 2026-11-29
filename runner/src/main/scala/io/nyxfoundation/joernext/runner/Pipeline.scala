@@ -1,0 +1,231 @@
+package io.nyxfoundation.joernext.runner
+
+import io.joern.dataflowengineoss.DefaultSemantics
+import io.joern.dataflowengineoss.layers.dataflows.*
+import io.joern.dataflowengineoss.semanticsloader.{FullNameSemantics, FullNameSemanticsParser, Semantics}
+import io.joern.joerncli.{CpgBasedTool, JoernExport}
+import io.joern.joerncli.JoernExport.{Format, Representation}
+import io.joern.solidity2cpg.{Config as SolidityConfig, Solidity2Cpg}
+import io.joern.x2cpg.X2Cpg
+import io.joern.x2cpg.layers.*
+import io.joern.x2cpg.report.{ReportMode, RunStatus, ScanReport}
+import io.nyxfoundation.joernext.overlays.FrameworkModelLayer
+import io.shiftleft.codepropertygraph.generated.Cpg
+import io.shiftleft.semanticcpg.layers.LayerCreatorContext
+import io.shiftleft.semanticcpg.utils.ExternalCommand
+
+import java.nio.file.{Files, Path, Paths}
+import scala.io.Source
+import scala.util.{Failure, Success, Try, Using}
+
+object Pipeline {
+
+  private val SolidityLanguage = "SOLIDITY"
+
+  def execute(config: Main.Config): Int = {
+    val outDir = Paths.get(config.out).toAbsolutePath
+    Files.createDirectories(outDir)
+    config.command match {
+      case "run" =>
+        val language = resolveLanguage(config)
+        val cpgPath  = outDir.resolve("cpg.bin")
+        log(s"language: $language")
+        Using.resource(parse(config, language, cpgPath, outDir)) { cpg =>
+          val semantics = enrich(cpg, config, language)
+          exportAll(cpg, config, outDir)(using semantics)
+          writeStats(cpg, outDir, language)
+        }
+        log(s"done: $cpgPath")
+        0
+      case "enrich" =>
+        Using.resource(CpgBasedTool.loadFromFile(config.cpgPath)) { cpg =>
+          val language  = languageOf(cpg)
+          val semantics = enrich(cpg, config, language)
+          exportAll(cpg, config, outDir)(using semantics)
+          writeStats(cpg, outDir, language)
+        }
+        0
+      case "export" =>
+        Using.resource(CpgBasedTool.loadFromFile(config.cpgPath)) { cpg =>
+          val language = languageOf(cpg)
+          exportAll(cpg, config, outDir)(using semanticsFor(config, language))
+        }
+        0
+      case "stats" =>
+        Using.resource(CpgBasedTool.loadFromFile(config.cpgPath)) { cpg =>
+          val stats = Stats.compute(cpg, languageOf(cpg))
+          println(ujson.write(stats, indent = 2))
+          Files.writeString(outDir.resolve("stats.json"), ujson.write(stats, indent = 2))
+        }
+        0
+      case other =>
+        System.err.println(s"unknown command: $other")
+        2
+    }
+  }
+
+  private def log(message: String): Unit = System.err.println(s"[joern-ext] $message")
+
+  private def languageOf(cpg: Cpg): String = {
+    import io.shiftleft.semanticcpg.language.*
+    cpg.metaData.language.headOption.getOrElse("UNKNOWN")
+  }
+
+  /** Picks the frontend from the file extensions when `--language auto`. */
+  private def resolveLanguage(config: Main.Config): String = {
+    if (!config.language.equalsIgnoreCase("auto")) config.language
+    else {
+      val input       = Paths.get(config.input)
+      val byExtension = Map(
+        "sol"   -> SolidityLanguage,
+        "java"  -> "JAVASRC",
+        "js"    -> "JSSRC",
+        "ts"    -> "JSSRC",
+        "py"    -> "PYTHONSRC",
+        "go"    -> "GOLANG",
+        "rb"    -> "RUBYSRC",
+        "cs"    -> "CSHARPSRC",
+        "php"   -> "PHP",
+        "kt"    -> "KOTLIN",
+        "c"     -> "NEWC",
+        "cc"    -> "NEWC",
+        "cpp"   -> "NEWC",
+        "h"     -> "NEWC",
+        "rs"    -> "RUST",
+        "swift" -> "SWIFTSRC"
+      )
+      val counts = Using.resource(Files.walk(input)) { stream =>
+        stream
+          .filter(Files.isRegularFile(_))
+          .map[String](p => p.getFileName.toString.split('.').lastOption.getOrElse(""))
+          .toArray
+          .map(_.toString)
+          .flatMap(byExtension.get)
+          .groupBy(identity)
+          .view
+          .mapValues(_.length)
+          .toMap
+      }
+      counts.maxByOption(_._2).map(_._1).getOrElse {
+        throw new IllegalArgumentException(s"no supported source files found below $input; use --language")
+      }
+    }
+  }
+
+  private def parse(config: Main.Config, language: String, cpgPath: Path, outDir: Path): Cpg = {
+    Files.deleteIfExists(cpgPath)
+    if (language == SolidityLanguage) {
+      val report         = new ScanReport()
+      var frontendConfig = SolidityConfig()
+        .withInputPath(config.input)
+        .withOutputPath(cpgPath.toString)
+        .withReportMode(ReportMode.Json(Some(outDir.resolve("report.json").toString)))
+      config.excludeRegex.foreach(r => frontendConfig = frontendConfig.withIgnoredFilesRegex(r))
+      val frontend = new Solidity2Cpg()
+      val result   = frontend.createCpg(frontendConfig, report)
+      report.finish(
+        "solidity2cpg",
+        Versions.joern,
+        frontendConfig,
+        if (result.isSuccess) RunStatus.Completed else RunStatus.Failed
+      )
+      result match {
+        case Success(cpg) => cpg
+        case Failure(e)   => throw new RuntimeException(s"solidity2cpg failed: ${e.getMessage}", e)
+      }
+    } else {
+      val home = config.joernHome.getOrElse {
+        throw new IllegalArgumentException(
+          s"language $language needs a Joern distribution: pass --joern-home or set JOERN_HOME"
+        )
+      }
+      val joernParse   = Paths.get(home).resolve("joern-parse").toString
+      val excludeArgs  = config.excludeRegex.toSeq.flatMap(r => Seq("--exclude-regex", r))
+      val frontendArgs = if (config.frontendArgs.nonEmpty) "--frontend-args" +: config.frontendArgs else Nil
+      val command      =
+        Seq(joernParse, "--language", language, config.input, "-o", cpgPath.toString) ++ excludeArgs ++ frontendArgs
+      log(s"running: ${command.mkString(" ")}")
+      val result = ExternalCommand.run(command).logIfFailed()
+      if (!result.successful) throw new RuntimeException(s"joern-parse failed for $language")
+      CpgBasedTool.loadFromFile(cpgPath.toString)
+    }
+  }
+
+  /** Default Joern layers, the data-flow overlay with the language semantics, and the framework models. */
+  private def enrich(cpg: Cpg, config: Main.Config, language: String): Semantics = {
+    val context   = new LayerCreatorContext(cpg)
+    val semantics = semanticsFor(config, language)
+    log("applying base, control flow, type relations and call graph layers")
+    X2Cpg.applyDefaultOverlays(cpg)
+    if (config.dataflow) {
+      log("applying the data-flow overlay")
+      new OssDataFlow(new OssDataFlowOptions(config.maxNumberOfDefinitions, semantics)).run(context)
+    }
+    log("applying framework models")
+    new FrameworkModelLayer().run(context)
+    semantics
+  }
+
+  /** Joern's defaults, then the bundled semantics of the language, then the user's files; later ones win. */
+  private def semanticsFor(config: Main.Config, language: String): Semantics = {
+    val parser  = new FullNameSemanticsParser()
+    val bundled = bundledSemantics(language).map(parser.parse).getOrElse(Nil)
+    val user    = config.semanticsFiles.flatMap(file => parser.parseFile(file))
+    if (bundled.nonEmpty) log(s"loaded ${bundled.size} bundled semantics for $language")
+    if (user.nonEmpty) log(s"loaded ${user.size} user semantics")
+    DefaultSemantics().after(FullNameSemantics.fromList(bundled.toList ++ user.toList))
+  }
+
+  private def bundledSemantics(language: String): Option[String] = {
+    val resource = s"semantics/${language.toLowerCase}.semantics"
+    Option(getClass.getClassLoader.getResourceAsStream(resource)).map { stream =>
+      Using.resource(Source.fromInputStream(stream, "UTF-8"))(_.mkString)
+    }
+  }
+
+  private def exportAll(cpg: Cpg, config: Main.Config, outDir: Path)(using semantics: Semantics): Unit = {
+    config.exports.foreach { exportName =>
+      val representation = Representation.withNameIgnoreCase(exportName.toLowerCase)
+      val format         = Format.withNameIgnoreCase(config.format.toLowerCase)
+      val target         = outDir.resolve("export").resolve(exportName.toLowerCase)
+      if (Files.exists(target)) deleteRecursively(target)
+      Files.createDirectories(target)
+      log(s"exporting $representation as $format to $target")
+      Exporter.exportGraph(cpg, representation, format, target)
+    }
+  }
+
+  private def writeStats(cpg: Cpg, outDir: Path, language: String): Unit = {
+    val stats = Stats.compute(cpg, language)
+    Files.writeString(outDir.resolve("stats.json"), ujson.write(stats, indent = 2))
+    log(s"stats: ${ujson.write(stats)}")
+  }
+
+  private def deleteRecursively(path: Path): Unit = {
+    Using.resource(Files.walk(path)) { stream =>
+      stream.sorted(java.util.Comparator.reverseOrder[Path]()).forEach(Files.delete(_))
+    }
+  }
+}
+
+/** Graph export with the pipeline's semantics (joern-export always uses Joern's defaults). */
+object Exporter {
+
+  def exportGraph(cpg: Cpg, representation: Representation, format: Format, outDir: Path)(using
+    semantics: Semantics
+  ): Unit = {
+    val context   = new LayerCreatorContext(cpg)
+    val outDirStr = outDir.toString
+    (format, representation) match {
+      case (Format.Dot, Representation.Ast)   => new DumpAst(AstDumpOptions(outDirStr)).create(context)
+      case (Format.Dot, Representation.Cfg)   => new DumpCfg(CfgDumpOptions(outDirStr)).create(context)
+      case (Format.Dot, Representation.Cdg)   => new DumpCdg(CdgDumpOptions(outDirStr)).create(context)
+      case (Format.Dot, Representation.Ddg)   => new DumpDdg(DdgDumpOptions(outDirStr)).create(context)
+      case (Format.Dot, Representation.Pdg)   => new DumpPdg(PdgDumpOptions(outDirStr)).create(context)
+      case (Format.Dot, Representation.Cpg14) => new DumpCpg14(Cpg14DumpOptions(outDirStr)).create(context)
+      case _                                  =>
+        Files.createDirectories(outDir)
+        JoernExport.exportCpg(cpg, representation, format, outDir)
+    }
+  }
+}

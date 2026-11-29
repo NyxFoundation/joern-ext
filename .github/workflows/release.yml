@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: sbt
+      - uses: sbt/setup-sbt@v1
+      - name: Test
+        run: sbt -batch test
+      - name: Stage and package
+        run: |
+          sbt -batch runner/stage solidity2cpg/Universal/packageBin overlays/pluginZip
+          JOERN_VERSION=$(grep 'val joernVersion' build.sbt | sed 's/.*"\(.*\)"/\1/')
+          echo "JOERN_VERSION=$JOERN_VERSION" >> $GITHUB_ENV
+          (cd runner/target/universal/stage && zip -qr ../../../../joern-ext-${GITHUB_REF_NAME}.zip .)
+          cp frontends/solidity2cpg/target/universal/solidity2cpg.zip solidity2cpg-${GITHUB_REF_NAME}.zip
+          cp overlays/target/joernext-*.zip .
+          sha256sum *.zip > SHA256SUMS
+      - name: GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            joern-ext-*.zip
+            solidity2cpg-*.zip
+            joernext-*.zip
+            SHA256SUMS
+          body: |
+            Built against Joern ${{ env.JOERN_VERSION }}.
+            Docker: `ghcr.io/nyxfoundation/joern-ext:${{ github.ref_name }}`
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build and push the image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          push: true
+          build-args: |
+            JOERN_VERSION=${{ env.JOERN_VERSION }}
+          tags: |
+            ghcr.io/nyxfoundation/joern-ext:${{ github.ref_name }}
+            ghcr.io/nyxfoundation/joern-ext:${{ github.ref_name }}-joern${{ env.JOERN_VERSION }}
+            ghcr.io/nyxfoundation/joern-ext:latest
