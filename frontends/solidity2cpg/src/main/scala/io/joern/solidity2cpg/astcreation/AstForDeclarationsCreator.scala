@@ -36,6 +36,12 @@ trait AstForDeclarationsCreator(implicit withSchemaValidation: ValidationMode) {
               .flatMap(v => v.str(ParserKeys.Name).map(n => n -> typeFullNameOfDeclaration(v)))
               .toMap
             fileScope.contracts(contractName) = (bases, members)
+            fileScope.contractMethods(contractName) = child
+              .arr(ParserKeys.SubNodes)
+              .map(createNodeInfo)
+              .filter(is(_, FunctionDefinition))
+              .flatMap(_.str(ParserKeys.Name))
+              .toSet
           }
         case StructDefinition | EnumDefinition =>
           child.str(ParserKeys.Name).foreach(fileScope.types.add)

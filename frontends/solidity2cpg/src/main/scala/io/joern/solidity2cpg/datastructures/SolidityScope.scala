@@ -24,6 +24,8 @@ final case class FileScope(
   types: mutable.Set[String] = mutable.Set.empty,
   /** contract name -> (base contract names, state variable name -> type) */
   contracts: mutable.Map[String, (List[String], Map[String, String])] = mutable.Map.empty,
+  /** contract or library name -> the method names it declares */
+  contractMethods: mutable.Map[String, Set[String]] = mutable.Map.empty,
   /** `using L for T` at file level: type full name (or `*`) -> libraries */
   usingFor: mutable.Map[String, List[String]] = mutable.Map.empty,
   constants: mutable.Set[String] = mutable.Set.empty,
@@ -80,6 +82,10 @@ class SolidityScope extends Scope[String, DeclarationNew, ScopeType] {
 
   def nestedTypeFullName(name: String): Option[String] =
     enclosingContract.filter(_.nestedTypes.contains(name)).map(c => s"${c.fullName}.$name")
+
+  /** True if `typeName` is a contract or library in this file that declares a method called `methodName`. */
+  def declaresMethod(typeName: String, methodName: String): Boolean =
+    enclosingFile.exists(_.contractMethods.get(typeName).exists(_.contains(methodName)))
 
   /** Libraries attached to `typeFullName` with `using L for T` (contract first, then file), `*` included. */
   def librariesFor(typeFullName: String): List[String] = {

@@ -14,6 +14,19 @@ object SolidityDefines {
   /** Namespace of Yul (inline assembly) instructions, e.g. `<yul>.sstore`. */
   val YulNamespace = "<yul>"
 
+  /** Prefix of a function type, followed by a signature: `function:bytes32(bytes32,bytes32)`. */
+  val FunctionTypePrefix = "function:"
+
+  /** The signature part of a function type, or `None` when the type is not one. */
+  def functionTypeSignature(typeFullName: String): Option[String] =
+    Option.when(typeFullName.startsWith(FunctionTypePrefix))(typeFullName.stripPrefix(FunctionTypePrefix))
+
+  /** The return type of a signature `<returnType>(<paramTypes>)`. */
+  def returnTypeOfSignature(signature: String): String = {
+    val open = if (signature.startsWith("(")) signature.indexOf(")(") + 1 else signature.indexOf('(')
+    if (open <= 0) "ANY" else signature.substring(0, open)
+  }
+
   val Void                = "void"
   val ConstructorName     = "<init>"
   val FallbackName        = "fallback"

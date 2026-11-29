@@ -248,3 +248,59 @@ class SuperAndValueTypeTests extends Solidity2CpgSuite {
     }
   }
 }
+
+class FunctionTypeAndUsingForTests extends Solidity2CpgSuite {
+  "calls through a function-typed variable" should {
+    val cpg = code("""
+        |contract Merkle {
+        |  function verify(bytes32 a, bytes32 b, function(bytes32, bytes32) view returns (bytes32) hasher)
+        |    internal view returns (bytes32) {
+        |    bytes32 h = hasher(a, b);
+        |    return h;
+        |  }
+        |}
+        |""".stripMargin)
+
+    "give the parameter a function type carrying its signature" in {
+      cpg.method.nameExact("verify").parameter.nameExact("hasher").typeFullName.l shouldBe
+        List("function:bytes32(bytes32,bytes32)")
+    }
+
+    "recover the call's signature and return type from the variable" in {
+      inside(cpg.call.nameExact("hasher").l) { case call :: Nil =>
+        call.dispatchType shouldBe DispatchTypes.DYNAMIC_DISPATCH
+        call.signature shouldBe "bytes32(bytes32,bytes32)"
+        call.typeFullName shouldBe "bytes32"
+      }
+    }
+  }
+
+  "using-for on a struct and with several libraries" should {
+    val cpg = code("""
+        |struct Counter { uint256 value; }
+        |library CounterLib { function increment(Counter storage c) internal { c.value += 1; } }
+        |library ExtraLib { function reset(Counter storage c) internal { c.value = 0; } }
+        |contract Holder {
+        |  using CounterLib for Counter;
+        |  using ExtraLib for Counter;
+        |  Counter private counter;
+        |  function bump() public {
+        |    counter.increment();
+        |    counter.reset();
+        |  }
+        |}
+        |""".stripMargin)
+
+    "resolve a library call on a struct-typed state variable" in {
+      inside(cpg.call.nameExact("increment").l) { case call :: Nil =>
+        call.methodFullName shouldBe "CounterLib.increment:void(Counter)"
+        call.dispatchType shouldBe DispatchTypes.STATIC_DISPATCH
+        call.argument.code.l shouldBe List("counter")
+      }
+    }
+
+    "pick the library that declares the member when several are bound to the type" in {
+      cpg.call.nameExact("reset").methodFullName.l shouldBe List("ExtraLib.reset:void(Counter)")
+    }
+  }
+}

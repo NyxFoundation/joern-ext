@@ -25,8 +25,13 @@ trait AstForTypesCreator(implicit withSchemaValidation: ValidationMode) { this: 
       val base = typeName.field(ParserKeys.BaseTypeName).map(createNodeInfo).map(typeFullNameFor).getOrElse(Defines.Any)
       val length = typeName.field(ParserKeys.Length).map(createNodeInfo).map(_.code).getOrElse("")
       s"$base[$length]"
-    case FunctionTypeName => "function"
-    case _                => Defines.Any
+    case FunctionTypeName =>
+      // `function(bytes32,bytes32) view returns (bytes32)` becomes `function:bytes32(bytes32,bytes32)`, so a call
+      // through a variable of this type can recover its signature and its return type
+      val params  = typeName.arr(ParserKeys.ParameterTypes).map(createNodeInfo).map(typeFullNameOfDeclaration).toList
+      val returns = typeName.arr(ParserKeys.ReturnTypes).map(createNodeInfo).map(typeFullNameOfDeclaration).toList
+      s"${SolidityDefines.FunctionTypePrefix}${signatureOf(params, returns)}"
+    case _ => Defines.Any
   }
 
   protected def typeFullNameFor(typeName: Option[SolidityNodeInfo]): String =
@@ -46,4 +51,14 @@ trait AstForTypesCreator(implicit withSchemaValidation: ValidationMode) { this: 
 
   protected def signatureFor(parameters: Seq[SolidityNodeInfo], returnParameters: Seq[SolidityNodeInfo]): String =
     s"${returnTypeFullName(returnParameters)}(${parameters.map(typeFullNameOfDeclaration).mkString(",")})"
+
+  /** `<returnType>(<paramTypes>)` from types that are already resolved. */
+  protected def signatureOf(paramTypes: List[String], returnTypes: List[String]): String = {
+    val returnType = returnTypes match {
+      case Nil           => SolidityDefines.Void
+      case single :: Nil => single
+      case many          => many.mkString("(", ",", ")")
+    }
+    s"$returnType(${paramTypes.mkString(",")})"
+  }
 }

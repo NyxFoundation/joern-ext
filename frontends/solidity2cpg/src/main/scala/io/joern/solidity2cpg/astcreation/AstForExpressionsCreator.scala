@@ -354,16 +354,18 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
               )
               callAst(call, argAsts)
             case None if scope.lookupVariable(name).isDefined =>
-              // call through a function-typed variable
-              val receiver = astForIdentifier(callee)
-              val call     = callNode(
+              // call through a function-typed variable: the target is unknown, but the variable's type carries
+              // the signature and therefore the return type
+              val receiver  = astForIdentifier(callee)
+              val signature = rootTypeOf(receiver).flatMap(SolidityDefines.functionTypeSignature)
+              val call      = callNode(
                 node,
                 node.code,
                 name,
                 Defines.DynamicCallUnknownFullName,
                 DispatchTypes.DYNAMIC_DISPATCH,
-                Some(""),
-                Some(Defines.Any)
+                Some(signature.getOrElse("")),
+                Some(signature.map(SolidityDefines.returnTypeOfSignature).getOrElse(Defines.Any))
               )
               callAst(call, argAsts, receiver = Some(receiver))
             case None
@@ -532,7 +534,8 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
         // user-defined value type: `p.unwrap()` is a conversion to the underlying type
         astForCast(node, scope.typeAliasOf(baseType).get, Seq(baseAst))
       } else if (libraries.nonEmpty) {
-        val library = libraries.head
+        // several libraries may be bound to the same type: prefer the one that declares this member
+        val library = libraries.find(scope.declaresMethod(_, memberName)).getOrElse(libraries.head)
         val call    = callNode(
           node,
           node.code,
@@ -598,7 +601,7 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
       !SolidityDefines.isElementaryTypeName(typeFullName.split(" ").head) &&
       !typeFullName.startsWith("mapping(") &&
       !typeFullName.endsWith("]") &&
-      typeFullName != "function" &&
+      !typeFullName.startsWith(SolidityDefines.FunctionTypePrefix) &&
       typeFullName != "address payable" &&
       typeFullName.headOption.exists(c => c.isLetter)
 

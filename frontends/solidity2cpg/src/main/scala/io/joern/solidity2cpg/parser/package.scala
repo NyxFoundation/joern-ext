@@ -43,6 +43,8 @@ package object parser {
     val TypeName            = "typeName"
     val Parameters          = "parameters"
     val ReturnParameters    = "returnParameters"
+    val ParameterTypes      = "parameterTypes"
+    val ReturnTypes         = "returnTypes"
     val Modifiers           = "modifiers"
     val Body                = "body"
     val Visibility          = "visibility"

@@ -28,7 +28,8 @@ solidity2cpg contracts/ -o cpg.bin
 | state variable | `MEMBER`, read and written as `this.x`; initializers go to `<clinit>` |
 | `uint public total` | also a generated getter `C.total:uint256()`, which counts as an entry point |
 | struct, enum, `type X is Y` | nested `TYPE_DECL`s |
-| `using L for T` | member calls become static `L.f(receiver, ...)` |
+| `using L for T` | member calls become static `L.f(receiver, ...)`; with several libraries bound to one type, the one declaring the member wins |
+| `function(A,B) returns (C) f` | type `function:C(A,B)`, so `f(a, b)` carries that signature and returns `C` |
 | `IERC20(x).transfer(..)` | resolved against the interface declaration, with a typed signature |
 | `super.f()` | resolved along the whole base chain, not just the first base |
 | built-ins | `<builtin>.require`, `<builtin>.keccak256`, `<builtin>.abi.encode`, `<builtin>.address.call` (receiver as argument 0, `value`/`gas` as named arguments) |
@@ -68,7 +69,8 @@ unlowered. See [`bench/README.md`](../bench/README.md).
 
 - No type inference beyond declared types and literals. An expression whose type Solidity would
   infer keeps `ANY`.
-- When several libraries are bound to the same type with `using for`, the first one wins.
+- `using L for T` only resolves when `L` is declared in the same file. A library imported from
+  another file leaves the call unresolved (about 6 calls in OpenZeppelin).
 - Overload resolution is by arity, not by argument types.
 - Free functions and constants imported from another file resolve by name only.
 
