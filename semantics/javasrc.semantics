@@ -1,0 +1,64 @@
+# Data-flow semantics for the Java standard library and the common frameworks, as javasrc2cpg names them.
+#
+# javasrc2cpg writes fully qualified names with a signature that differs per overload
+# (`java.sql.Statement.executeQuery:java.sql.ResultSet(java.lang.String)`), so these entries are
+# regular expressions: joern-ext matches a name as a regex when it starts with `^` or ends with `$`.
+# Argument 0 is the receiver of an instance method, -1 the return value.
+
+# --- sanitizers and validators: taint does not reach the result -----------------------------------
+"^org\.owasp\.encoder\.Encode\.[a-zA-Z]+:.*$"
+"^org\.owasp\.esapi\.Encoder\.[a-zA-Z]+:.*$"
+"^org\.apache\.commons\.text\.StringEscapeUtils\.escape[a-zA-Z]+:.*$"
+"^org\.apache\.commons\.lang3?\.StringEscapeUtils\.escape[a-zA-Z]+:.*$"
+"^org\.springframework\.web\.util\.HtmlUtils\.htmlEscape.*$"
+"^com\.google\.common\.html\.HtmlEscapers\..*$"
+"^java\.net\.URLEncoder\.encode:.*$"
+"^java\.lang\.(Integer|Long|Short|Byte|Double|Float|Boolean)\.(parseInt|parseLong|parseShort|parseByte|parseDouble|parseFloat|parseBoolean|valueOf):.*$"
+"^java\.util\.UUID\.fromString:.*$"
+"^java\.lang\.String\.(matches|isEmpty|isBlank|length|hashCode|equals|equalsIgnoreCase|compareTo|startsWith|endsWith|contains|indexOf|lastIndexOf):.*$"
+"^java\.util\.Objects\.(hash|hashCode|equals|isNull|nonNull):.*$"
+"^java\.security\.MessageDigest\.digest:.*$"
+"^org\.springframework\.security\.crypto\..*\.encode:.*$"
+
+# --- string and collection operations: taint reaches the result -----------------------------------
+"^java\.lang\.String\.(trim|strip|stripLeading|stripTrailing|toLowerCase|toUpperCase|substring|concat|replace|replaceAll|replaceFirst|intern|repeat|formatted|toCharArray|getBytes|chars|lines|split|join|format|valueOf|copyValueOf):.*$" PASSTHROUGH
+"^java\.lang\.StringBuilder\.(append|insert|replace|toString|reverse):.*$" PASSTHROUGH
+"^java\.lang\.StringBuffer\.(append|insert|replace|toString|reverse):.*$" PASSTHROUGH
+"^java\.lang\.String\.<init>:.*$" PASSTHROUGH
+"^java\.util\.Base64\$(Encoder|Decoder)\.(encode|encodeToString|decode):.*$" PASSTHROUGH
+"^java\.net\.URLDecoder\.decode:.*$" PASSTHROUGH
+"^java\.util\.Optional\.(of|ofNullable|get|orElse|orElseGet|map|filter|ifPresent):.*$" PASSTHROUGH
+"^java\.util\.(List|Set|Collection|Map|ArrayList|HashMap|HashSet|LinkedList)\.(add|addAll|put|putAll|get|getOrDefault|set|toArray|stream|values|keySet|entrySet|iterator):.*$" PASSTHROUGH
+"^java\.util\.stream\.(Stream|Collectors)\..*$" PASSTHROUGH
+"^java\.util\.Arrays\.(asList|copyOf|copyOfRange|stream|toString):.*$" PASSTHROUGH
+"^java\.io\.BufferedReader\.(readLine|lines|read):.*$" PASSTHROUGH
+"^com\.fasterxml\.jackson\.databind\.ObjectMapper\.(readValue|writeValueAsString|convertValue|readTree):.*$" PASSTHROUGH
+"^com\.google\.gson\.Gson\.(toJson|fromJson):.*$" PASSTHROUGH
+
+# --- request accessors: the request carries attacker-controlled data ------------------------------
+"^jakarta\.servlet\.http\.HttpServletRequest\.get(Parameter|ParameterValues|ParameterMap|Header|Headers|QueryString|RequestURI|RequestURL|PathInfo|Cookies|InputStream|Reader|Part|Parts|Attribute):.*$" 0->-1
+"^javax\.servlet\.http\.HttpServletRequest\.get(Parameter|ParameterValues|ParameterMap|Header|Headers|QueryString|RequestURI|RequestURL|PathInfo|Cookies|InputStream|Reader|Part|Parts|Attribute):.*$" 0->-1
+"^jakarta\.servlet\.http\.Cookie\.get(Value|Name):.*$" 0->-1
+"^javax\.servlet\.http\.Cookie\.get(Value|Name):.*$" 0->-1
+
+# --- sinks: the flow reaches the argument, nothing useful flows out -------------------------------
+"^java\.sql\.(Statement|PreparedStatement|CallableStatement)\.(executeQuery|executeUpdate|execute|executeLargeUpdate|addBatch):.*$"
+"^java\.sql\.Connection\.(prepareStatement|prepareCall|nativeSQL):.*$"
+"^org\.springframework\.jdbc\.core\.JdbcTemplate\.(query|queryForObject|queryForList|queryForMap|queryForRowSet|update|execute|batchUpdate):.*$"
+"^jakarta\.persistence\.EntityManager\.(createQuery|createNativeQuery):.*$"
+"^javax\.persistence\.EntityManager\.(createQuery|createNativeQuery):.*$"
+"^org\.hibernate\.Session\.(createQuery|createSQLQuery|createNativeQuery):.*$"
+"^java\.lang\.Runtime\.exec:.*$"
+"^java\.lang\.ProcessBuilder\.(<init>|command|start):.*$"
+"^java\.lang\.reflect\.Method\.invoke:.*$"
+"^java\.lang\.Class\.(forName|newInstance|getMethod|getDeclaredMethod):.*$"
+"^java\.io\.ObjectInputStream\.(readObject|readUnshared):.*$"
+"^java\.io\.(File|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile)\.<init>:.*$"
+"^java\.nio\.file\.(Files|Paths)\.(get|newInputStream|newOutputStream|readAllBytes|readString|write|delete|deleteIfExists|copy|move):.*$"
+"^jakarta\.servlet\.http\.HttpServletResponse\.(sendRedirect|setHeader|addHeader|addCookie):.*$"
+"^javax\.servlet\.http\.HttpServletResponse\.(sendRedirect|setHeader|addHeader|addCookie):.*$"
+"^java\.io\.(PrintWriter|PrintStream)\.(print|println|write|append|format|printf):.*$"
+"^java\.net\.URL\.(<init>|openConnection|openStream):.*$"
+"^org\.springframework\.web\.client\.RestTemplate\.(getForObject|getForEntity|postForObject|postForEntity|exchange|execute):.*$"
+"^javax\.naming\.directory\.DirContext\.search:.*$"
+"^javax\.xml\.parsers\.(DocumentBuilder|SAXParser)\.parse:.*$"

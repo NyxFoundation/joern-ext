@@ -1,0 +1,61 @@
+# Data-flow semantics for the Python standard library and the common web frameworks, as pysrc2cpg names them.
+#
+# pysrc2cpg prefixes a name with the module file it resolved the import to
+# (`os.py:<module>.system`, `pickle.py:<module>.loads`, `__builtin.eval`), and an attribute access
+# becomes `<member>(name)` (`os.py:<module>.<member>(path).join`). The names therefore vary with how
+# a module was imported, so these entries are regular expressions: joern-ext matches a name as a
+# regex when it starts with `^` or ends with `$`. Argument 0 is the receiver, -1 the return value.
+
+# --- sanitizers and validators: taint does not reach the result -----------------------------------
+".*(html|cgi)\.py:<module>\.escape$"
+".*markupsafe.*\.escape$"
+".*urllib.*\.quote(_plus)?$"
+".*shlex\.py:<module>\.quote$"
+".*__builtin\.(int|float|bool|len|hash|id|isinstance|issubclass)$"
+".*hashlib\.py:<module>\.(md5|sha1|sha256|sha512|new)$"
+".*secrets\.py:<module>\..*$"
+".*uuid\.py:<module>\.(uuid1|uuid4|UUID)$"
+".*re\.py:<module>\.(match|fullmatch|escape)$"
+".*os\.py:<module>\.<member>\(path\)\.(basename|abspath|realpath|normpath|isfile|isdir|exists)$"
+".*werkzeug.*\.secure_filename$"
+".*django.*utils/html\.py:<module>\.(escape|escapejs|strip_tags|conditional_escape)$"
+".*bleach.*\.clean$"
+
+# --- string and collection operations: taint reaches the result -----------------------------------
+".*__builtin\.str\.(strip|lstrip|rstrip|lower|upper|title|capitalize|replace|split|rsplit|splitlines|join|format|format_map|encode|decode|zfill|ljust|rjust|center|removeprefix|removesuffix|partition)$" PASSTHROUGH
+".*__builtin\.(str|bytes|bytearray|repr|format|ascii)$" PASSTHROUGH
+".*__builtin\.(list|tuple|set|dict|sorted|reversed|enumerate|zip|map|filter|sum|next|iter)$" PASSTHROUGH
+".*__builtin\.(list|dict|set)\.(append|extend|insert|update|get|setdefault|pop|copy|keys|values|items)$" PASSTHROUGH
+".*json\.py:<module>\.(loads|load|dumps|dump)$" PASSTHROUGH
+".*base64\.py:<module>\.(b64encode|b64decode|urlsafe_b64encode|urlsafe_b64decode|standard_b64encode|standard_b64decode)$" PASSTHROUGH
+".*codecs\.py:<module>\.(encode|decode)$" PASSTHROUGH
+".*os\.py:<module>\.<member>\(path\)\.(join|split|splitext|dirname)$" PASSTHROUGH
+".*urllib.*\.(urlencode|urljoin|urlparse|parse_qs|parse_qsl|unquote|unquote_plus)$" PASSTHROUGH
+".*itertools\.py:<module>\..*$" PASSTHROUGH
+".*copy\.py:<module>\.(copy|deepcopy)$" PASSTHROUGH
+".*textwrap\.py:<module>\..*$" PASSTHROUGH
+
+# --- request accessors: the request carries attacker-controlled data ------------------------------
+".*flask\.py:<module>\.request\..*$" 0->-1
+".*django.*request.*\.(GET|POST|FILES|COOKIES|META|body|data)\..*$" 0->-1
+".*fastapi.*\.(Query|Path|Body|Form|Header|Cookie|File)$" PASSTHROUGH
+
+# --- sinks: the flow reaches the argument, nothing useful flows out -------------------------------
+".*os\.py:<module>\.(system|popen|execl|execle|execlp|execv|execve|execvp|execvpe|spawnl|spawnv|remove|unlink|rename|rmdir|makedirs|chmod|chown)$"
+".*subprocess\.py:<module>\.(Popen|call|check_call|check_output|run|getoutput|getstatusoutput)$"
+".*__builtin\.(eval|exec|compile|__import__|open|input)$"
+".*importlib.*\.import_module$"
+".*pickle\.py:<module>\.(loads|load)$"
+".*(cPickle|dill|jsonpickle|marshal)\.py:<module>\.(loads|load)$"
+".*yaml\.py:<module>\.(load|unsafe_load|full_load)$"
+".*shutil\.py:<module>\.(rmtree|copy|copyfile|move|make_archive|unpack_archive)$"
+".*sqlite3\.py:<module>.*\.(execute|executemany|executescript)$"
+".*(psycopg2|pymysql|MySQLdb|pyodbc)\.py:<module>.*\.(execute|executemany)$"
+".*django.*\.(raw|extra|RawSQL)$"
+".*sqlalchemy.*\.(text|execute|exec_driver_sql)$"
+".*requests\.py:<module>\.(get|post|put|delete|head|patch|request|Session)$"
+".*urllib.*\.urlopen$"
+".*(httpx|aiohttp)\.py:<module>\..*$"
+".*flask\.py:<module>\.(render_template_string|send_file|send_from_directory|redirect|make_response)$"
+".*django.*\.(HttpResponse|HttpResponseRedirect|redirect|mark_safe|render_to_string)$"
+".*jinja2.*\.(from_string|Template)$"

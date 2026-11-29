@@ -2,7 +2,7 @@ package io.nyxfoundation.joernext.runner
 
 import io.joern.dataflowengineoss.DefaultSemantics
 import io.joern.dataflowengineoss.layers.dataflows.*
-import io.joern.dataflowengineoss.semanticsloader.{FullNameSemantics, FullNameSemanticsParser, Semantics}
+import io.joern.dataflowengineoss.semanticsloader.{FlowSemantic, FullNameSemantics, FullNameSemanticsParser, Semantics}
 import io.joern.joerncli.{CpgBasedTool, JoernExport}
 import io.joern.joerncli.JoernExport.{Format, Representation}
 import io.joern.javasrc2cpg.{Config as JavaConfig, JavaSrc2Cpg}
@@ -284,14 +284,39 @@ object Pipeline {
     semantics
   }
 
-  /** Joern's defaults, then the bundled semantics of the language, then the user's files; later ones win. */
+  /** Joern's defaults, then the bundled semantics of the language, then the user's files; later ones win.
+    *
+    * A method name that starts with `^` or ends with `$` is matched as a regular expression. The semantics DSL has no
+    * syntax for that, but library method full names carry signatures that differ per call site
+    * (`java.sql.Statement.executeQuery:java.sql.ResultSet(java.lang.String)`), so an exact name is rarely what one
+    * wants outside the built-ins of a language.
+    */
   private def semanticsFor(config: Main.Config, language: String): Semantics = {
     val parser  = new FullNameSemanticsParser()
-    val bundled = bundledSemantics(language).map(parser.parse).getOrElse(Nil)
-    val user    = config.semanticsFiles.flatMap(file => parser.parseFile(file))
+    val bundled = bundledSemantics(language).map(text => parser.parse(normalizeSemantics(text))).getOrElse(Nil)
+    val user    = config.semanticsFiles.flatMap { file =>
+      parser.parse(normalizeSemantics(Files.readString(Paths.get(file))))
+    }
+    val all = (bundled.toList ++ user.toList).map(asRegexWhenPatternLike)
     if (bundled.nonEmpty) log(s"loaded ${bundled.size} bundled semantics for $language")
     if (user.nonEmpty) log(s"loaded ${user.size} user semantics")
-    DefaultSemantics().after(FullNameSemantics.fromList(bundled.toList ++ user.toList))
+    DefaultSemantics().after(FullNameSemantics.fromList(all))
+  }
+
+  /** Replaces blank lines with a comment before parsing.
+    *
+    * Joern's semantics grammar lets a mapping's destination carry an optional argument name in quotes (`dst: argIdx
+    * (argName)?`), and its lexer turns two consecutive newlines into skippable whitespace rather than a newline token.
+    * A blank line after a mapping therefore leaves nothing between that mapping and the next entry, so the parser reads
+    * the next entry's quoted name as the destination's argument name and the entry is silently lost. A comment line
+    * keeps a single newline in the token stream, which ends the mapping.
+    */
+  private[runner] def normalizeSemantics(text: String): String =
+    text.linesIterator.map(line => if (line.isBlank) "#" else line).mkString("\n") + "\n"
+
+  private def asRegexWhenPatternLike(semantic: FlowSemantic): FlowSemantic = {
+    val name = semantic.methodFullName
+    if (name.startsWith("^") || name.endsWith("$")) semantic.copy(regex = true) else semantic
   }
 
   private def bundledSemantics(language: String): Option[String] = {
