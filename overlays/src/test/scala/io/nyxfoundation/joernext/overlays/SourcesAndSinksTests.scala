@@ -8,7 +8,7 @@ import org.scalatest.wordspec.AnyWordSpec
 
 class SourcesAndSinksTests extends AnyWordSpec with Matchers {
 
-  private def run(cpg: Cpg): Unit = new FrameworkModelLayer().run(new LayerCreatorContext(cpg))
+  private def run(cpg: Cpg): Unit = new io.joern.joernext.FrameworkModels().run(new LayerCreatorContext(cpg))
 
   private def values(cpg: Cpg, name: String): List[String] = cpg.tag.nameExact(name).value.l.distinct.sorted
 

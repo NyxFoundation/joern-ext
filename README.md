@@ -135,11 +135,16 @@ Solidity, Java, Python and Ruby work out of the box. For the other languages poi
 <details>
 <summary><b>Plugin for an existing Joern</b></summary>
 
-Adds the entry-point and taint tagging to a stock Joern console, without the Solidity frontend:
+Adds the tagging layers to a stock Joern console, without the Solidity frontend:
 
 ```bash
 joern --add-plugin frameworkmodels-0.8.0.zip
-joern> run.frameworkModels
+```
+```scala
+joern> importCpg("cpg.bin")
+joern> run.frameworkmodels   // ENTRY_POINT, SOURCE and SINK tags
+joern> run.calllinking       // CALL_LINKED_BY_NAME, CALL_LINKED_BY_RECEIVER_TYPE
+joern> cpg.method.where(_.tag.nameExact("ENTRY_POINT")).name.l
 ```
 
 </details>

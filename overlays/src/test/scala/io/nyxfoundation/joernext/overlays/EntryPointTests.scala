@@ -43,7 +43,7 @@ class EntryPointTests extends AnyWordSpec with Matchers {
   "the framework model layer" should {
     "tag public, external, receive and fallback functions of a Solidity CPG" in {
       val cpg = solidityCpg()
-      new FrameworkModelLayer().run(new LayerCreatorContext(cpg))
+      new io.joern.joernext.FrameworkModels().run(new LayerCreatorContext(cpg))
       cpg.method.where(_.tag.nameExact(FrameworkModels.TagEntryPoint)).name.l.sorted shouldBe List("deposit", "receive")
       cpg.tag.nameExact(FrameworkModels.TagEntryPoint).value.l.sorted shouldBe
         List("solidity:public:payable", "solidity:receive:payable")

@@ -36,7 +36,7 @@ class NameBasedCallLinkerTests extends AnyWordSpec with Matchers {
         )
       ) { cpg =>
         cpg.call.nameExact("getUserById").methodFullName.l.head should include("<unresolved")
-        new NameBasedCallLinking().run(new LayerCreatorContext(cpg))
+        new io.joern.joernext.CallLinking().run(new LayerCreatorContext(cpg))
         cpg.call.nameExact("getUserById").methodFullName.l shouldBe List(
           "demo.Repo.getUserById:java.lang.String(java.lang.String)"
         )
@@ -68,7 +68,7 @@ class NameBasedCallLinkerJsTests extends AnyWordSpec with Matchers {
             |""".stripMargin
         )
       ) { cpg =>
-        new NameBasedCallLinking().run(new LayerCreatorContext(cpg))
+        new io.joern.joernext.CallLinking().run(new LayerCreatorContext(cpg))
         cpg.call.nameExact("getUserById").callee(NoResolve).fullName.l shouldBe List(
           "dao.js::program:UserDAO:<lambda>0"
         )

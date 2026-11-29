@@ -169,16 +169,3 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
     }
   }
 }
-
-object NameBasedCallLinking {
-  val overlayName: String = "nameBasedCallLinking"
-  val description: String = "Links unresolved calls to the unique project method of the same name and arity"
-}
-
-class NameBasedCallLinking extends LayerCreator {
-  override val overlayName: String = NameBasedCallLinking.overlayName
-  override val description: String = NameBasedCallLinking.description
-
-  override def create(context: LayerCreatorContext): Unit =
-    new NameBasedCallLinkerPass(context.cpg).createAndApply()
-}

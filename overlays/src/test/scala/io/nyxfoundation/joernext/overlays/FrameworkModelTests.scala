@@ -9,7 +9,7 @@ import org.scalatest.wordspec.AnyWordSpec
 class FrameworkModelTests extends AnyWordSpec with Matchers {
 
   private def entryPoints(cpg: Cpg): List[(String, String)] = {
-    new FrameworkModelLayer().run(new LayerCreatorContext(cpg))
+    new io.joern.joernext.FrameworkModels().run(new LayerCreatorContext(cpg))
     cpg.tag
       .nameExact(FrameworkModels.TagEntryPoint)
       .l
@@ -207,7 +207,7 @@ class FrameworkModelTests extends AnyWordSpec with Matchers {
 class PhpRustModelTests extends AnyWordSpec with Matchers {
 
   private def entryPoints(cpg: Cpg): List[(String, String)] = {
-    new FrameworkModelLayer().run(new LayerCreatorContext(cpg))
+    new io.joern.joernext.FrameworkModels().run(new LayerCreatorContext(cpg))
     cpg.tag
       .nameExact(FrameworkModels.TagEntryPoint)
       .l
