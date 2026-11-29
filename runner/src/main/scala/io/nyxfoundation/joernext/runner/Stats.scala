@@ -49,7 +49,9 @@ object Stats {
     }
     // operators, and the nameless or `<synthetic>` calls some frontends emit for their own lowering (decorator
     // application, constructor dispatch, context managers), are not user calls to resolve
-    val nonOperatorCalls      = calls.filterNot(c => c.name.isEmpty || c.name.startsWith("<"))
+    // rust2cpg lowers `for` loops to `<tmp>N.into_iter()` / `<tmp>N.next()` calls that are unresolved by construction
+    val nonOperatorCalls =
+      calls.filterNot(c => c.name.isEmpty || c.name.startsWith("<") || c.code.startsWith("<tmp>"))
     val unresolvedNonOperator = nonOperatorCalls.count { call =>
       call.methodFullName.contains(Defines.UnresolvedNamespace) ||
       call.methodFullName.contains(Defines.UnresolvedSignature) ||

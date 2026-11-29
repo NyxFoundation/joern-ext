@@ -77,6 +77,9 @@ turns on whatever dependency mode the frontend has:
 | -------- | ------------ | ----- |
 | PHP | `--download-dependencies`: composer packages are fetched from Packagist and parsed as type stubs (laravel skeleton: 113 to 6988 known library methods) | network |
 | Java | `--fetch-dependencies`: Maven/Gradle artifacts are resolved for type information | network, build tool |
+| C# | `--download-dependencies`: NuGet packages are resolved for type information | network |
+| Go | `--fetch-dependencies`: `go mod` dependencies are resolved | network, go toolchain |
+| Kotlin | `--download-dependencies`: Maven/Gradle artifacts are resolved | network, build tool |
 | Python | the virtualenv at `--dependencies-path <path>` (default `.venv`) is parsed as input, so library bodies become part of the CPG | a populated venv, several minutes for large frameworks |
 | Solidity | nothing to fetch: Foundry `lib/` and Hardhat `node_modules/` are sources, just do not exclude them (`bench/run.sh --with-deps` keeps them) | |
 | Rust | `--expand-proc-macros`: `rust_ast_gen` runs build scripts and expands procedural macros | cargo toolchain; the expanded code currently adds many unhandled nodes, so measure before relying on it |

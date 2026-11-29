@@ -74,9 +74,10 @@ jq -c '.projects[]' "$HERE/corpus.json" | while read -r project; do
   start=$(date +%s)
   exclude='.*(test|tests|mocks?|node_modules|lib)/.*'
   input="$checkout/$subdir"
-  # Solidity dependencies are sources under lib/ (Foundry) or node_modules/ (Hardhat) at the repository root:
-  # analyse the whole checkout with --with-deps and keep them
-  if [ -n "$WITH_DEPS" ] && [ "$language" = "SOLIDITY" ]; then
+  # With --with-deps the frontends need the build files at the repository root (pom.xml, go.mod, composer.json,
+  # foundry.toml, ...), and Solidity dependencies are sources under lib/ or node_modules/: analyse the whole
+  # checkout and only exclude tests
+  if [ -n "$WITH_DEPS" ]; then
     exclude='.*(test|tests|mocks?|scripts?|\.github)/.*'
     input="$checkout"
   fi

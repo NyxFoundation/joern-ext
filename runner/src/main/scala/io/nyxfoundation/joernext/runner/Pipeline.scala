@@ -170,9 +170,12 @@ object Pipeline {
     case "PYTHONSRC" => Seq("--venvDir", path.filter(_.nonEmpty).getOrElse(".venv"), "--ignoreVenvDir", "false")
     // Solidity dependencies are plain sources (Foundry `lib/`, Hardhat `node_modules/`): nothing to pass, just do
     // not exclude them (the bench harness excludes them by default)
-    case SolidityLanguage                                                     => Nil
-    case "SWIFTSRC" | "KOTLIN" | "CSHARPSRC" | "GOLANG" | "JSSRC" | "RUBYSRC" => Nil
-    case _                                                                    => Nil
+    case SolidityLanguage                 => Nil
+    case "CSHARPSRC"                      => Seq("--download-dependencies")
+    case "GOLANG"                         => Seq("--fetch-dependencies")
+    case "KOTLIN"                         => Seq("--download-dependencies")
+    case "SWIFTSRC" | "JSSRC" | "RUBYSRC" => Nil
+    case _                                => Nil
   }
 
   private def parse(config: Main.Config, language: String, cpgPath: Path, outDir: Path): Cpg = {
