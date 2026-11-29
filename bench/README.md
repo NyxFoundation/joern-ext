@@ -18,6 +18,8 @@ Metrics (see `runner/.../Stats.scala`):
 | field | meaning |
 | ----- | ------- |
 | `callResolutionRatio` | non-operator calls whose callee is a method with a body in the CPG or a known built-in (`<builtin>`, `<yul>`); stubs do not count |
+| `callsLinkedByName` | calls linked by the name-based linker (tag `CALL_LINKED_BY_NAME`); they count as resolved |
+| `topUnresolved` | the most frequent unresolved callees (`name -> methodFullName`), the place to look for the next precision fix |
 | `callNamedRatio` | non-operator calls whose callee is at least known by full name (library stubs count, `<unresolvedNamespace>`/`<unknownFullName>` do not) |
 | `callsNonOperatorUnresolved` | calls that still carry `<unresolvedNamespace>` / `<unresolvedSignature>` |
 | `typeRecoveryRatio` | identifiers with a type other than `ANY` |
@@ -32,26 +34,43 @@ Rules:
   are placeholders to be replaced with a tag once a baseline is recorded.
 - `results/*.json` are not committed; summarise them in this file or a report.
 
-## Baseline (2026-11-29, Joern 4.0.695, joern-ext 0.2.0, no dependency download)
+## Baseline (2026-11-29, Joern 4.0.695, joern-ext 0.5.0, no dependency download)
 
-| project | language | files | methods | calls | call resolution | type recovery | entry points | sec |
-| ------- | -------- | ----: | ------: | ----: | --------------: | ------------: | -----------: | --: |
-| openzeppelin-contracts v5.1.0 | SOLIDITY | 165 | 1624 | 3755 | 0.89 | 0.94 | 286 | 6 |
-| solmate v7 | SOLIDITY | 23 | 169 | 496 | 0.91 | 0.91 | 59 | 2 |
-| uniswap-v2-core v1.0.1 | SOLIDITY | 12 | 112 | 136 | 0.72 | 0.92 | 15 | 2 |
-| damn-vulnerable-defi v4.1.0 | SOLIDITY | 54 | 608 | 681 | 0.69 | 0.86 | 126 | 4 |
-| railsgoat main | RUBYSRC | 97 | 390 | 868 | 0.12 | 0.55 | 68 | 8 |
-| pygoat v3.0.0 | PYTHONSRC | 114 | 854 | 3098 | 0.09 | 0.63 | 194 | 4 |
-| webgoat v2023.8 | JAVASRC | 258 | 1363 | 4584 | 0.35 | 0.98 | 180 | 20 |
-| nodegoat v1.4 | JSSRC | 18 | 117 | 298 | 0.01 | 0.47 | 21 | 5 |
-| webgoat.net master | CSHARPSRC | 151 | 403 | 2068 | 0.14 | 0.89 | 90 | 10 |
-| rustlings v6.5.0 | RUST | 24 | 332 | 2016 | 0.20 | 0.98 | 0 | 9 |
+| project | language | files | methods | calls | call resolution | named | type recovery | linked by name | entry points | sec |
+| ------- | -------- | ----: | ------: | ----: | --------------: | ----: | ------------: | -------------: | -----------: | --: |
+| openzeppelin-contracts v5.1.0 | SOLIDITY | 152 | 1634 | 3746 | 0.93 | 0.99 | 0.94 | 0 | 296 | 6 |
+| solmate v7 | SOLIDITY | 23 | 195 | 496 | 0.98 | 1.00 | 0.92 | 0 | 85 | 3 |
+| uniswap-v2-core v1.0.1 | SOLIDITY | 12 | 132 | 136 | 0.93 | 0.93 | 0.94 | 0 | 35 | 3 |
+| damn-vulnerable-defi v4.1.0 | SOLIDITY | 53 | 711 | 681 | 0.73 | 0.73 | 0.88 | 0 | 229 | 4 |
+| railsgoat main | RUBYSRC | 97 | 390 | 868 | 0.16 | 0.72 | 0.55 | 0 | 68 | 7 |
+| pygoat v3.0.0 | PYTHONSRC | 114 | 854 | 3098 | 0.13 | 0.73 | 0.63 | 3 | 194 | 4 |
+| fastapi-template 0.12.0 | PYTHONSRC | 28 | 165 | 605 | 0.07 | 0.83 | 0.77 | 0 | 23 | 2 |
+| webgoat v2023.8 | JAVASRC | 257 | 1363 | 4584 | 0.43 | 0.79 | 0.98 | 54 | 180 | 19 |
+| nodegoat v1.4 | JSSRC | 19 | 117 | 298 | 0.07 | 0.70 | 0.47 | 18 | 20 | 4 |
+| webgoat.net master | CSHARPSRC | 85 | 403 | 2068 | 0.15 | 0.67 | 0.89 | 28 | 90 | 9 |
+| rustlings v6.5.0 | RUST | 24 | 332 | 2016 | 0.20 | 0.98 | 0.98 | 0 | 0 | 9 |
+| axum-examples axum-v0.8.9 | RUST | 60 | 545 | 8857 | 0.03 | 0.99 | 0.99 | 0 | 100 | 21 |
+| actix-examples main | RUST | 16 | 84 | 603 | 0.05 | 0.99 | 1.00 | 0 | 17 | 22 |
+| dvwa 2.5 | PHP | 162 | 343 | 3310 | 0.20 | 0.97 | 0.69 | 0 | 90 | 6 |
+| laravel-skeleton v13.11.0 | PHP | 25 | 58 | 447 | 0.01 | 1.00 | 0.98 | 0 | 1 | 4 |
 
-Reading: the upstream frontends recover types well for Java, C# and Rust but resolve few calls
-without the project's dependencies (framework and library calls stay stubs). Ruby and Python are
-weakest on both axes, which matches the maturity upstream reports (Medium-Low / High) and is the
-reason the Joern plan starts with the Ruby frontend. Rust has no web framework model yet, hence 0
-entry points.
+Reading: `named` is the share of calls whose callee is known by full name (library stubs included);
+`call resolution` counts callees with a body (by full name or by a CALL edge) or a known built-in.
+The upstream frontends name most callees for Rust, PHP, Python and Java, but without the project's
+dependencies only a small share has a body. Ruby and JavaScript are weakest on both axes, which
+matches the maturity upstream reports. Entry points come from the framework models; `rustlings` has
+no web framework, hence 0.
+
+solidity2cpg (0.1.0 to 0.5.0): `using L for T` lowered to static library calls, calls on contract-
+and interface-typed receivers resolved to their declarations (so `IERC20(x).transfer` has a typed
+signature), `super.f()` resolved along the whole base chain, `bytes.concat`/`string.concat` and
+user-defined value types lowered, state variables inherited from other files treated as `this.x`,
+and compiler-style getters generated for public state variables (they are entry points). Call
+resolution went from 0.69-0.91 to 0.73-0.98 without dependencies, 0.99 with them.
+
+Name-based call linking (0.5.0) adds the `linked by name` column: Java +54 and C# +28 calls on
+receivers of unknown type, JavaScript +18 through property-assigned handlers. Python and Ruby already
+get this from Joern's post-processing (`NaiveCallLinker`), which the metric now counts.
 
 ## Dependencies (2026-11-29, `--with-dependencies`)
 

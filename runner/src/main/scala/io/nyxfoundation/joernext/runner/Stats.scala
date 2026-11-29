@@ -58,7 +58,8 @@ object Stats {
       nonOperatorCalls.count(c => c.methodFullName.startsWith("<builtin>") || c.methodFullName.startsWith("<yul>"))
     // callee is a method with a body in the CPG; stubs created for unresolved names do not count
     val callsWithCallee = nonOperatorCalls.count { call =>
-      cpg.method.fullNameExact(call.methodFullName).filterNot(_.isExternal).nonEmpty
+      cpg.method.fullNameExact(call.methodFullName).filterNot(_.isExternal).nonEmpty ||
+      call.callee(NoResolve).exists(m => !m.isExternal) // linked by a CALL edge only (e.g. Joern's NaiveCallLinker)
     }
     val anyTyped     = typedIdentifiers.count(_.typeFullName == Defines.Any)
     val entryReasons = methods.flatMap(_.tag.nameExact(FrameworkModels.TagEntryPoint).value.l)
@@ -79,6 +80,9 @@ object Stats {
       "callsUnresolved"            -> unresolved,
       "callsNonOperatorUnresolved" -> unresolvedNonOperator,
       "callsBuiltin"               -> builtinCalls,
+      "callsLinkedByName"          -> calls.count(
+        _.tag.nameExact(io.nyxfoundation.joernext.overlays.NameBasedCallLinker.Tag).nonEmpty
+      ),
       "callsNonOperatorWithCallee" -> callsWithCallee,
       "callResolutionRatio"        -> ratio(callsWithCallee + builtinCalls, nonOperatorCalls.size),
       // calls whose callee is at least known by full name (external library stubs included)
@@ -96,11 +100,18 @@ object Stats {
               c.methodFullName.contains(Defines.UnresolvedSignature) ||
               c.methodFullName == Defines.DynamicCallUnknownFullName
           )
-          .groupBy(_.methodFullName)
+          .groupBy(c => (c.name, c.methodFullName))
           .toSeq
-          .sortBy { case (name, calls) => (-calls.size, name) }
-          .take(20)
-          .map { case (name, calls) => ujson.Obj("name" -> name, "count" -> calls.size) }
+          .sortBy { case ((name, fullName), calls) => (-calls.size, name, fullName) }
+          .take(25)
+          .map { case ((name, fullName), calls) =>
+            ujson.Obj(
+              "name"           -> s"$name -> $fullName",
+              "callee"         -> name,
+              "methodFullName" -> fullName,
+              "count"          -> calls.size
+            )
+          }
       ),
       "entryPoints"       -> methods.count(_.tag.nameExact(FrameworkModels.TagEntryPoint).nonEmpty),
       "entryPointReasons" -> ujson.Obj.from(

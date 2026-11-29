@@ -16,7 +16,7 @@ import io.shiftleft.semanticcpg.Overlays
 import io.shiftleft.semanticcpg.layers.LayerCreator
 import io.joern.x2cpg.layers.*
 import io.joern.x2cpg.report.{ReportMode, RunStatus, ScanReport}
-import io.nyxfoundation.joernext.overlays.FrameworkModelLayer
+import io.nyxfoundation.joernext.overlays.{FrameworkModelLayer, NameBasedCallLinking}
 import io.shiftleft.codepropertygraph.generated.Cpg
 import io.shiftleft.semanticcpg.layers.LayerCreatorContext
 import io.shiftleft.semanticcpg.utils.ExternalCommand
@@ -267,6 +267,10 @@ object Pipeline {
       layer =>
         log(s"applying ${layer.overlayName}")
         layer.run(context)
+    }
+    if (config.nameLinking) {
+      log("linking unresolved calls by unique name")
+      new NameBasedCallLinking().run(context)
     }
     if (config.dataflow) {
       log("applying the data-flow overlay")

@@ -59,6 +59,15 @@ interpreter on the PATH (php2cpg runs Joern's bundled php-parser with it; the im
 docker run --rm -v "$PWD/contracts:/src" -v "$PWD/out:/out" ghcr.io/nyxfoundation/joern-ext:latest run --in /src --out /out --export pdg
 ```
 
+### Call linking by name
+
+After Joern's own layers the runner links calls the frontend left unresolved (`<unknownFullName>`,
+`<unresolvedNamespace>`) to the one project method with the same name and a compatible parameter
+count, when exactly one exists and the name is not a framework verb (`get`, `render`, `save`, ...).
+Functions assigned to properties (`this.getUserById = ...`) count by their property name. Every such
+link is tagged `CALL_LINKED_BY_NAME`, so a query can exclude or weight them; `--no-name-linking` turns
+the step off. Python and Ruby already get an equivalent step from Joern's post-processing.
+
 ### Dependencies
 
 Without the project's dependencies a frontend only sees stubs for library calls. `--with-dependencies`

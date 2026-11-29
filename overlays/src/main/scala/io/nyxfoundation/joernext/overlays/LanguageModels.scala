@@ -62,8 +62,10 @@ private[overlays] object ModelSupport {
     Option(propertyIndex.get(cpg)).getOrElse {
       val index = cpg.assignment.l
         .flatMap { assignment =>
-          (assignment.argument(1), assignment.argument(2)) match {
-            case (access: Call, ref: MethodRef) if access.name == "<operator>.fieldAccess" =>
+          val target = assignment.argument.find(_.argumentIndex == 1)
+          val source = assignment.argument.find(_.argumentIndex == 2)
+          (target, source) match {
+            case (Some(access: Call), Some(ref: MethodRef)) if access.name == "<operator>.fieldAccess" =>
               access.argument.l
                 .collectFirst { case f: io.shiftleft.codepropertygraph.generated.nodes.FieldIdentifier =>
                   cpg.method.fullNameExact(ref.methodFullName).l.map(m => f.canonicalName -> m)

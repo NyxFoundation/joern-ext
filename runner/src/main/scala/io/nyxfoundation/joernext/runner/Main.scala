@@ -29,6 +29,7 @@ object Main {
     joernHome: Option[String] = sys.env.get("JOERN_HOME"),
     excludeRegex: Option[String] = None,
     frontendArgs: Seq[String] = Nil,
+    nameLinking: Boolean = true,
     withDependencies: Boolean = false,
     dependenciesPath: Option[String] = None
   )
@@ -48,6 +49,9 @@ object Main {
         .text("graph to export: ast|cfg|ddg|cdg|pdg|cpg14|cpg|all; may be given several times"),
       opt[String]("format").action((x, c) => c.copy(format = x)).text("export format: dot|graphml|graphson|neo4jcsv"),
       opt[Unit]("no-dataflow").action((_, c) => c.copy(dataflow = false)).text("skip the data-flow overlay"),
+      opt[Unit]("no-name-linking")
+        .action((_, c) => c.copy(nameLinking = false))
+        .text("do not link unresolved calls to the unique project method of the same name (tag CALL_LINKED_BY_NAME)"),
       opt[Int]("max-defs")
         .action((x, c) => c.copy(maxNumberOfDefinitions = x))
         .text("max number of definitions per method for the data-flow overlay (default: 4000)")
