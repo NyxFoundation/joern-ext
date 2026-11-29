@@ -179,14 +179,18 @@ object Pipeline {
         s"language $language needs a Joern distribution: pass --joern-home or set JOERN_HOME"
       )
     }
-    val joernParse   = Paths.get(home).resolve("joern-parse").toString
+    val joernParse = Paths.get(home).resolve("joern-parse").toString
+    // joern-parse only knows its own options; --exclude-regex belongs to the frontend, after --frontend-args
     val excludeArgs  = config.excludeRegex.toSeq.flatMap(r => Seq("--exclude-regex", r))
-    val frontendArgs = if (config.frontendArgs.nonEmpty) "--frontend-args" +: config.frontendArgs else Nil
-    val command      =
-      Seq(joernParse, "--language", language, config.input, "-o", cpgPath.toString) ++ excludeArgs ++ frontendArgs
+    val frontendArgs = excludeArgs ++ config.frontendArgs
+    val command      = Seq(joernParse, "--language", language, config.input, "-o", cpgPath.toString) ++
+      (if (frontendArgs.nonEmpty) "--frontend-args" +: frontendArgs else Nil)
     log(s"running: ${command.mkString(" ")}")
-    val result = ExternalCommand.run(command).logIfFailed()
-    if (!result.successful) throw new RuntimeException(s"joern-parse failed for $language")
+    val result = ExternalCommand.run(command, mergeStdErrInStdOut = true).logIfFailed()
+    if (!result.successful) {
+      val tail = result.stdOut.takeRight(30).mkString("\n")
+      throw new RuntimeException(s"joern-parse failed for $language; last output lines:\n$tail")
+    }
     CpgBasedTool.loadFromFile(cpgPath.toString)
   }
 

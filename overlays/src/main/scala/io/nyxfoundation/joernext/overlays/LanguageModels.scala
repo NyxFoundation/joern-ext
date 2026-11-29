@@ -29,7 +29,39 @@ private[overlays] object ModelSupport {
     case ident: io.shiftleft.codepropertygraph.generated.nodes.Identifier =>
       val file = ident.file.name.headOption
       cpg.method.nameExact(ident.name).filterNot(_.isExternal).filter(m => file.forall(_ == m.filename)).l
+    case access: Call if access.name == "<operator>.fieldAccess" =>
+      // `handlers.login` or `require("./x").login`: a named function in another file, or a function assigned
+      // to a property (`this.login = (req, res) => ...`, `module.exports.login = function ...`)
+      access.argument.l
+        .collectFirst { case f: io.shiftleft.codepropertygraph.generated.nodes.FieldIdentifier =>
+          val named = cpg.method.nameExact(f.canonicalName).filterNot(_.isExternal).l
+          if (named.nonEmpty) named else functionsAssignedToProperties(cpg).getOrElse(f.canonicalName, Nil)
+        }
+        .getOrElse(Nil)
     case _ => Nil
+  }
+
+  private val propertyIndex = new java.util.WeakHashMap[Cpg, Map[String, List[Method]]]()
+
+  /** property name -> functions assigned to a property of that name anywhere in the CPG */
+  def functionsAssignedToProperties(cpg: Cpg): Map[String, List[Method]] = propertyIndex.synchronized {
+    Option(propertyIndex.get(cpg)).getOrElse {
+      val index = cpg.assignment.l
+        .flatMap { assignment =>
+          (assignment.argument(1), assignment.argument(2)) match {
+            case (access: Call, ref: MethodRef) if access.name == "<operator>.fieldAccess" =>
+              access.argument.l
+                .collectFirst { case f: io.shiftleft.codepropertygraph.generated.nodes.FieldIdentifier =>
+                  cpg.method.fullNameExact(ref.methodFullName).l.map(m => f.canonicalName -> m)
+                }
+                .getOrElse(Nil)
+            case _ => Nil
+          }
+        }
+        .groupMap(_._1)(_._2)
+      propertyIndex.put(cpg, index)
+      index
+    }
   }
 
   /** All methods reachable through the handler arguments of `call`, starting at `fromIndex`. */
@@ -242,9 +274,10 @@ object GoWebModel extends FrameworkModel {
 object AspNetModel extends FrameworkModel {
   override val name = "aspnet"
 
-  private val HttpAttribute = """^Http(Get|Post|Put|Delete|Patch|Head|Options)$""".r
-  private val MapCalls      = Set("MapGet", "MapPost", "MapPut", "MapDelete", "MapPatch", "Map", "MapMethods")
-  private val PathPattern   = """["']([^"']*)["']""".r
+  private val HttpAttribute    = """^Http(Get|Post|Put|Delete|Patch|Head|Options)$""".r
+  private val MapCalls         = Set("MapGet", "MapPost", "MapPut", "MapDelete", "MapPatch", "Map", "MapMethods")
+  private val PathPattern      = """["']([^"']*)["']""".r
+  private val WebFormsHandlers = Set("Page_Load", "Page_Init", "Page_PreRender", "Application_Start", "Session_Start")
 
   override def appliesTo(cpg: Cpg): Boolean = Set("CSHARPSRC", "CSHARP").contains(ModelSupport.language(cpg))
 
@@ -261,11 +294,18 @@ object AspNetModel extends FrameworkModel {
         (action, http.getOrElse(s"$name:public ${controller.name}.${action.name}"))
       }
     }
+    // ASP.NET WebForms: code-behind pages react to lifecycle and control events
+    val webForms =
+      ModelSupport.typeDeclsInheriting(cpg, Set("Page", "System.Web.UI.Page", "MasterPage")).flatMap { page =>
+        page.method
+          .filter(m => WebFormsHandlers.contains(m.name) || m.name.matches(".*_(Click|Command|Changed|Load|Init)$"))
+          .map(m => (m, s"$name:webforms ${page.name}.${m.name}"))
+      }
     val minimal = cpg.call.filter(c => MapCalls.contains(c.name)).l.flatMap { call =>
       ModelSupport.literalArg(call).toList.flatMap { path =>
         ModelSupport.handlers(cpg, call, 2).map(h => (h, s"$name:${call.name.stripPrefix("Map").toUpperCase} $path"))
       }
     }
-    (actions ++ minimal).iterator
+    (actions ++ webForms ++ minimal).iterator
   }
 }
