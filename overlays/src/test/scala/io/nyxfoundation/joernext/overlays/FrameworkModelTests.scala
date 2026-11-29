@@ -203,3 +203,118 @@ class FrameworkModelTests extends AnyWordSpec with Matchers {
     }
   }
 }
+
+class PhpRustModelTests extends AnyWordSpec with Matchers {
+
+  private def entryPoints(cpg: Cpg): List[(String, String)] = {
+    new FrameworkModelLayer().run(new LayerCreatorContext(cpg))
+    cpg.tag
+      .nameExact(FrameworkModels.TagEntryPoint)
+      .l
+      .flatMap { tag =>
+        cpg.method.where(_.tag.nameExact(tag.name).valueExact(tag.value)).name.l.map(_ -> tag.value)
+      }
+      .distinct
+      .sorted
+  }
+
+  "the PHP model (needs JOERN_HOME and php)" should {
+    "tag Laravel routes, Symfony attributes, controller actions and scripts reading superglobals" in {
+      val ran = FrontendFixtures.viaJoernParse(
+        "PHP",
+        Map(
+          "routes/web.php" -> """<?php
+            |use Illuminate\Support\Facades\Route;
+            |use App\Http\Controllers\UserController;
+            |Route::get('/users/{id}', [UserController::class, 'show']);
+            |Route::post('/login', 'AuthController@login');
+            |Route::get('/ping', function () { return 'pong'; });
+            |Route::resource('photos', PhotoController::class);
+            |""".stripMargin,
+          "app/Http/Controllers/UserController.php" -> """<?php
+            |namespace App\Http\Controllers;
+            |use Symfony\Component\Routing\Attribute\Route;
+            |class UserController extends Controller {
+            |  public function show($id) { return $id; }
+            |  #[Route('/sym/{id}', methods: ['GET'])]
+            |  public function sym($id) { return $id; }
+            |  private function helper() {}
+            |}
+            |""".stripMargin,
+          "app/Http/Controllers/PhotoController.php" -> """<?php
+            |namespace App\Http\Controllers;
+            |class PhotoController extends Controller {
+            |  public function index() {}
+            |  public function show($id) {}
+            |}
+            |""".stripMargin,
+          "legacy/login.php" -> """<?php
+            |$user = $_POST['user'];
+            |echo $user;
+            |""".stripMargin
+        )
+      ) { cpg =>
+        val eps = entryPoints(cpg)
+        eps should contain allOf (
+          ("show", "laravel:GET /users/{id}"),
+          ("routes/web.php:<global>.<lambda>0", "laravel:GET /ping"),
+          ("index", "laravel:resource photos#index"),
+          ("show", "laravel:resource photos#show"),
+          ("sym", "symfony:Route /sym/{id}"),
+          ("sym", "php:public UserController.sym"),
+          ("<global>", "php:script $_POST")
+        )
+        eps.map(_._1) should not contain "helper"
+      }
+      if (ran.isEmpty) info("skipped: JOERN_HOME not set")
+    }
+  }
+
+  "the Rust model (needs JOERN_HOME)" should {
+    "tag attribute routes and builder registrations" in {
+      val ran = FrontendFixtures.viaJoernParse(
+        "RUST",
+        Map(
+          "Cargo.toml"  -> "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+          "src/main.rs" -> """use axum::{routing::{get, post}, Router};
+            |use actix_web::{web, App, HttpServer, Responder};
+            |async fn list_users() -> &'static str { "users" }
+            |async fn create_user() -> &'static str { "created" }
+            |#[actix_web::get("/hello")]
+            |async fn hello() -> impl Responder { "hi" }
+            |async fn actix_handler() -> impl Responder { "a" }
+            |fn helper() {}
+            |fn main() {
+            |    let app = Router::new().route("/users", get(list_users).post(create_user));
+            |    let srv = HttpServer::new(|| App::new().service(hello).route("/actix", web::get().to(actix_handler)));
+            |}
+            |""".stripMargin
+        )
+      ) { cpg =>
+        entryPoints(cpg) shouldBe List(
+          ("actix_handler", "rust-web:GET /actix"),
+          ("create_user", "rust-web:POST /users"),
+          ("hello", "rust-web:GET /hello"),
+          ("list_users", "rust-web:GET /users")
+        )
+      }
+      if (ran.isEmpty) info("skipped: JOERN_HOME not set")
+    }
+  }
+
+  "the Python model" should {
+    "tag DRF viewset actions registered on a router" in {
+      FrontendFixtures.pythonCpg(Map("api.py" -> """from rest_framework import routers, viewsets
+            |class UserViewSet(viewsets.ModelViewSet):
+            |    def list(self, request):
+            |        return None
+            |    def helper(self):
+            |        pass
+            |router = routers.DefaultRouter()
+            |router.register(r'users', UserViewSet, basename='user')
+            |""".stripMargin)) { cpg =>
+        entryPoints(cpg) shouldBe List(("list", "drf:users UserViewSet.list"))
+      }
+    }
+  }
+}

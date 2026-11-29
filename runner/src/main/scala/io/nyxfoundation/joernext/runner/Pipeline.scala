@@ -9,7 +9,7 @@ import io.joern.javasrc2cpg.{Config as JavaConfig, JavaSrc2Cpg}
 import io.joern.pysrc2cpg.{Py2CpgOnFileSystem, Py2CpgOnFileSystemConfig}
 import io.joern.rubysrc2cpg.{Config as RubyConfig, RubySrc2Cpg}
 import io.joern.solidity2cpg.{Config as SolidityConfig, Solidity2Cpg}
-import io.joern.x2cpg.frontendspecific.{javasrc2cpg, pysrc2cpg, rubysrc2cpg}
+import io.joern.x2cpg.frontendspecific.{javasrc2cpg, jssrc2cpg, php2cpg, pysrc2cpg, rubysrc2cpg, swiftsrc2cpg}
 import io.joern.x2cpg.passes.frontend.XTypeRecoveryConfig
 import io.joern.x2cpg.{X2Cpg, X2CpgConfig, X2CpgFrontend}
 import io.shiftleft.semanticcpg.Overlays
@@ -134,8 +134,30 @@ object Pipeline {
     case "JAVASRC"   => Some(new javasrc2cpg.JavaPostProcessing(XTypeRecoveryConfig()))
     case "PYTHONSRC" => Some(new pysrc2cpg.PythonPostProcessing(XTypeRecoveryConfig()))
     case "RUBYSRC"   => Some(new rubysrc2cpg.RubyPostProcessing())
+    case "JSSRC"     => Some(new jssrc2cpg.JavaScriptPostProcessing(XTypeRecoveryConfig()))
+    case "PHP"       => Some(new php2cpg.PhpPostProcessing())
+    case "SWIFTSRC"  => Some(new swiftsrc2cpg.SwiftPostProcessing(XTypeRecoveryConfig()))
     case _           => None
   }
+
+  /** Launchers of the frontends in a Joern distribution. They are invoked directly instead of through `joern-parse`,
+    * because joern-parse hands `--frontend-args` to its post-processing step too, which rejects options such as
+    * `--exclude-regex` for some languages (PHP). The post-processing layers are applied by this runner instead.
+    */
+  private val frontendLaunchers: Map[String, String] = Map(
+    "JSSRC"     -> "jssrc2cpg.sh",
+    "PHP"       -> "php2cpg",
+    "GOLANG"    -> "gosrc2cpg",
+    "CSHARPSRC" -> "csharpsrc2cpg",
+    "RUST"      -> "rust2cpg",
+    "SWIFTSRC"  -> "swiftsrc2cpg.sh",
+    "KOTLIN"    -> "kotlin2cpg",
+    "NEWC"      -> "c2cpg.sh",
+    "C"         -> "c2cpg.sh",
+    "JAVA"      -> "jimple2cpg",
+    "GHIDRA"    -> "ghidra2cpg",
+    "ABAP"      -> "abap2cpg"
+  )
 
   private def parse(config: Main.Config, language: String, cpgPath: Path, outDir: Path): Cpg = {
     Files.deleteIfExists(cpgPath)
@@ -179,17 +201,29 @@ object Pipeline {
         s"language $language needs a Joern distribution: pass --joern-home or set JOERN_HOME"
       )
     }
-    val joernParse = Paths.get(home).resolve("joern-parse").toString
-    // joern-parse only knows its own options; --exclude-regex belongs to the frontend, after --frontend-args
     val excludeArgs  = config.excludeRegex.toSeq.flatMap(r => Seq("--exclude-regex", r))
     val frontendArgs = excludeArgs ++ config.frontendArgs
-    val command      = Seq(joernParse, "--language", language, config.input, "-o", cpgPath.toString) ++
-      (if (frontendArgs.nonEmpty) "--frontend-args" +: frontendArgs else Nil)
+    val launcher     = frontendLaunchers.get(language).map(Paths.get(home).resolve(_)).filter(Files.isExecutable(_))
+    val command      = launcher match {
+      case Some(frontend) =>
+        Seq(frontend.toString, config.input, "-o", cpgPath.toString) ++ frontendArgs
+      case None =>
+        // joern-parse only knows its own options; --exclude-regex belongs to the frontend, after --frontend-args
+        Seq(
+          Paths.get(home).resolve("joern-parse").toString,
+          "--language",
+          language,
+          config.input,
+          "-o",
+          cpgPath.toString
+        ) ++
+          (if (frontendArgs.nonEmpty) "--frontend-args" +: frontendArgs else Nil)
+    }
     log(s"running: ${command.mkString(" ")}")
     val result = ExternalCommand.run(command, mergeStdErrInStdOut = true).logIfFailed()
     if (!result.successful) {
       val tail = result.stdOut.takeRight(30).mkString("\n")
-      throw new RuntimeException(s"joern-parse failed for $language; last output lines:\n$tail")
+      throw new RuntimeException(s"frontend failed for $language; last output lines:\n$tail")
     }
     CpgBasedTool.loadFromFile(cpgPath.toString)
   }

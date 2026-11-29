@@ -18,6 +18,7 @@ Metrics (see `runner/.../Stats.scala`):
 | field | meaning |
 | ----- | ------- |
 | `callResolutionRatio` | non-operator calls whose callee is a method with a body in the CPG or a known built-in (`<builtin>`, `<yul>`); stubs do not count |
+| `callNamedRatio` | non-operator calls whose callee is at least known by full name (library stubs count, `<unresolvedNamespace>`/`<unknownFullName>` do not) |
 | `callsNonOperatorUnresolved` | calls that still carry `<unresolvedNamespace>` / `<unresolvedSignature>` |
 | `typeRecoveryRatio` | identifiers with a type other than `ANY` |
 | `unknownNodes` | constructs the frontend could not lower |

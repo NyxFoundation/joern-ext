@@ -8,10 +8,11 @@ FROM eclipse-temurin:21-jre-noble
 ARG JOERN_VERSION
 ARG TARGETARCH
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates git \
+RUN apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates git php-cli \
     && rm -rf /var/lib/apt/lists/*
 
-# Pinned upstream Joern distribution (frontends for every language Joern supports, joern-parse, joern-export, ...)
+# Pinned upstream Joern distribution (frontends for every language Joern supports, joern-parse, joern-export, ...).
+# php-cli is needed by php2cpg, which runs the bundled php-parser.phar with the system PHP interpreter.
 RUN set -eux; \
     case "${TARGETARCH:-amd64}" in \
       amd64) ARCH=x86_64 ;; \

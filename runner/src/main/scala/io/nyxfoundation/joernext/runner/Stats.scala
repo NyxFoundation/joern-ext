@@ -52,13 +52,15 @@ object Stats {
       "callsBuiltin"               -> builtinCalls,
       "callsNonOperatorWithCallee" -> callsWithCallee,
       "callResolutionRatio"        -> ratio(callsWithCallee + builtinCalls, nonOperatorCalls.size),
-      "identifiers"                -> typedIdentifiers.size,
-      "identifiersTypedAny"        -> anyTyped,
-      "typeRecoveryRatio"          -> ratio(typedIdentifiers.size - anyTyped, typedIdentifiers.size),
-      "controlStructures"          -> cpg.controlStructure.size,
-      "unknownNodes"               -> cpg.graph.nodeCount(NodeTypes.UNKNOWN),
-      "entryPoints"                -> entryPoints.size,
-      "entryPointReasons"          -> ujson.Obj.from(
+      // calls whose callee is at least known by full name (external library stubs included)
+      "callNamedRatio"      -> ratio(nonOperatorCalls.size - unresolvedNonOperator, nonOperatorCalls.size),
+      "identifiers"         -> typedIdentifiers.size,
+      "identifiersTypedAny" -> anyTyped,
+      "typeRecoveryRatio"   -> ratio(typedIdentifiers.size - anyTyped, typedIdentifiers.size),
+      "controlStructures"   -> cpg.controlStructure.size,
+      "unknownNodes"        -> cpg.graph.nodeCount(NodeTypes.UNKNOWN),
+      "entryPoints"         -> entryPoints.size,
+      "entryPointReasons"   -> ujson.Obj.from(
         entryPoints.groupBy(_.value).view.mapValues(v => ujson.Num(v.size)).toSeq.sortBy(_._1)
       )
     )

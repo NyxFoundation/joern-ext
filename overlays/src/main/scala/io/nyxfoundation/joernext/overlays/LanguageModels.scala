@@ -1,7 +1,7 @@
 package io.nyxfoundation.joernext.overlays
 
 import io.shiftleft.codepropertygraph.generated.{Cpg, ModifierTypes, NodeTypes}
-import io.shiftleft.codepropertygraph.generated.nodes.{Call, Expression, Method, MethodRef, TypeDecl}
+import io.shiftleft.codepropertygraph.generated.nodes.{Call, Expression, Literal, Method, MethodRef, TypeDecl}
 import io.shiftleft.semanticcpg.language.*
 
 import scala.collection.mutable
@@ -11,16 +11,27 @@ private[overlays] object ModelSupport {
 
   def language(cpg: Cpg): String = cpg.metaData.language.headOption.getOrElse("")
 
-  /** Unquotes a string literal; a Ruby symbol literal (`:users`) loses its colon. */
-  def stripQuotes(code: String): String =
-    code.stripPrefix("\"").stripSuffix("\"").stripPrefix("'").stripSuffix("'").stripPrefix(":")
+  /** Unquotes a string literal; Python prefixes (`r'x'`, `b"x"`) and a Ruby symbol colon (`:users`) are dropped. */
+  def stripQuotes(code: String): String = {
+    val unprefixed = if (code.matches("^[rbfRBF]{1,2}[\"'].*")) code.dropWhile(c => c != '"' && c != '\'') else code
+    unprefixed.stripPrefix("\"").stripSuffix("\"").stripPrefix("'").stripSuffix("'").stripPrefix(":")
+  }
 
-  /** The first string literal argument of a call, unquoted. */
-  def literalArg(call: Call): Option[String] =
-    call.argument.isLiteral
-      .filter(l => l.code.startsWith("\"") || l.code.startsWith("'"))
-      .headOption
+  /** The first positional string literal argument of a call, unquoted. Looks inside wrapper expressions such as Rust's
+    * `&*"/"` adjustments; named arguments (`name="x"`) come last.
+    */
+  def literalArg(call: Call): Option[String] = {
+    def isString(l: Literal): Boolean = l.code.matches("^[rbfRBF]{0,2}[\"'].*")
+    call.argument.l
+      .sortBy(a => if (a.argumentIndex > 0) a.argumentIndex else Int.MaxValue)
+      .iterator
+      .flatMap {
+        case l: Literal => Option(l).filter(isString)
+        case other      => other.ast.isLiteral.filter(isString).headOption
+      }
+      .nextOption()
       .map(l => stripQuotes(l.code))
+  }
 
   /** The method a handler argument refers to: a method reference, or an identifier naming a function of the same file.
     */
@@ -150,6 +161,7 @@ object PythonWebModel extends FrameworkModel {
   private val DecoratorPattern = """^([\w.]+)\.(route|get|post|put|patch|delete|head|options|api_route|websocket)\(""".r
   private val PathPattern      = """\(\s*["']([^"']*)["']""".r
   private val ClassViewMethods = Set("get", "post", "put", "patch", "delete", "head", "options", "dispatch")
+  private val ViewSetActions   = Set("list", "retrieve", "create", "update", "partial_update", "destroy")
 
   override def appliesTo(cpg: Cpg): Boolean = Set("PYTHONSRC", "PYTHON").contains(ModelSupport.language(cpg))
 
@@ -179,7 +191,18 @@ object PythonWebModel extends FrameworkModel {
       }
       direct ++ classBased
     }
-    (decorated ++ urlPatterns).iterator
+    // Django REST framework routers: `router.register("users", UserViewSet)` exposes the viewset actions
+    val viewSets =
+      cpg.call.nameExact("register").filter(_.argument(0).code.toLowerCase.contains("router")).l.flatMap { call =>
+        val prefix = ModelSupport.literalArg(call).getOrElse("")
+        call.argument.isIdentifier.filter(_.argumentIndex == 2).name.l.flatMap { className =>
+          cpg.method
+            .filter(m => ViewSetActions.contains(m.name) && m.fullName.endsWith(s".$className.${m.name}"))
+            .map(m => (m, s"drf:$prefix $className.${m.name}"))
+            .l
+        }
+      }
+    (decorated ++ urlPatterns ++ viewSets).iterator
   }
 }
 

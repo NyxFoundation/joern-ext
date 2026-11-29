@@ -14,10 +14,10 @@ mirroring the upstream split between `joernio/joern` and `joernio/astgen-monorep
 | Path | What | Status |
 | ---- | ---- | ------ |
 | `frontends/solidity2cpg` | Solidity frontend (`@solidity-parser/parser` via `solidityastgen`, no compiler needed) | first release: contracts, inheritance, modifiers, events/errors, Yul, tuple lowering, inherited-call resolution |
-| `overlays` | Framework models (`ENTRY_POINT` tags) as a Joern layer and a Joern plugin zip | Solidity, Rails, Flask/FastAPI/Django, Spring/JAX-RS/servlets, Express/Fastify, Go net/http/gin, ASP.NET (controllers and minimal APIs) |
+| `overlays` | Framework models (`ENTRY_POINT` tags) as a Joern layer and a Joern plugin zip | Solidity, Rails, Flask/FastAPI/Django/DRF, Spring/JAX-RS/servlets, Express/Fastify, Go net/http/gin, ASP.NET (MVC, minimal APIs, WebForms), PHP (Laravel, Symfony, plain scripts), Rust (axum, actix-web, rocket) |
 | `semantics` | Data-flow semantics in Joern's DSL, bundled per language and loadable per run | `solidity.semantics` (built-ins, ABI, low-level calls, Yul) |
 | `runner` | `joern-ext` CLI: parse, overlays, data flow, export, stats | in-process for Solidity, Java, Python and Ruby (with Joern's post-processing); `joern-parse` of the pinned distribution for JavaScript, Go, C#, PHP, C/C++, Kotlin, Swift, Rust |
-| `bench` | Corpus of open source projects and a script that collects `stats.json` per project | Solidity, Ruby, JavaScript, Python, Java, C#, Rust projects pinned |
+| `bench` | Corpus of open source projects and a script that collects `stats.json` per project | Solidity, Ruby, JavaScript, Python, Java, C#, Rust, PHP projects pinned |
 | `docker` | Image with the pinned Joern distribution plus this repository's runner | `ghcr.io/nyxfoundation/joern-ext` |
 
 ## Build
@@ -52,7 +52,8 @@ joern-ext stats --cpg out/cpg.bin
 `--language` defaults to the extension that occurs most often below `--in`. Solidity, Java
 (`JAVASRC`), Python (`PYTHONSRC`) and Ruby (`RUBYSRC`) run in-process, including the type-recovery
 post-processing that `joern-parse` would apply. Every other language needs a Joern distribution
-(`--joern-home` or `$JOERN_HOME`), which the Docker image provides:
+(`--joern-home` or `$JOERN_HOME`), which the Docker image provides. PHP additionally needs a `php`
+interpreter on the PATH (php2cpg runs Joern's bundled php-parser with it; the image has `php-cli`):
 
 ```bash
 docker run --rm -v "$PWD/contracts:/src" -v "$PWD/out:/out" ghcr.io/nyxfoundation/joern-ext:latest run --in /src --out /out --export pdg
@@ -75,10 +76,12 @@ methods with `ENTRY_POINT` whose value says why:
 | `java-web` | JAVASRC | Spring `@*Mapping` methods, JAX-RS verbs, servlet `doGet` etc. | `spring:GET /users/{id}`, `jaxrs:POST`, `servlet:doGet` |
 | `express` | JSSRC | `app.get(path, handler)` style registrations (Express, Fastify, Koa, routers) | `express:GET /users` |
 | `go-web` | GOLANG | `http.HandleFunc`, `mux.Handle`, gin/echo/chi verbs | `go-web:HandleFunc /hello` |
-| `aspnet` | CSHARPSRC | actions of `ControllerBase`/`*Controller` classes with `[HttpGet]` etc., minimal APIs `app.MapGet` | `aspnet:GET {id}`, `aspnet:GET /ping` |
+| `aspnet` | CSHARPSRC | actions of `ControllerBase`/`*Controller` classes with `[HttpGet]` etc., minimal APIs `app.MapGet`, WebForms `Page_Load`/`*_Click` | `aspnet:GET {id}`, `aspnet:GET /ping`, `aspnet:webforms Login.Page_Load` |
+| `php-web` | PHP | Laravel `Route::get/post/.../resource` (closures, `[Ctrl::class, 'm']`, `'Ctrl@m'`), Symfony `#[Route]`, public actions of `*Controller` classes, and every script that reads `$_GET`/`$_POST`/`$_REQUEST`/`$_COOKIE`/`$_FILES`/`$_SERVER` | `laravel:GET /users/{id}`, `symfony:Route /x`, `php:script $_POST` |
+| `rust-web` | RUST | `#[actix_web::get("/x")]` / `#[rocket::get]` attributes, axum `Router::new().route("/x", get(h))`, actix `.route("/x", web::get().to(h))` | `rust-web:GET /hello` |
 
 Models match on names and literals, not on resolved types, so they work on CPGs built without
-dependencies. PHP (Laravel/Symfony routes) and Kotlin (Ktor) are not modelled yet.
+dependencies. Kotlin (Ktor) is not modelled yet.
 
 ## Decision rules
 

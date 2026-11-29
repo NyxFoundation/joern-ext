@@ -24,7 +24,17 @@ object FrameworkModels {
   val TagEntryPoint = "ENTRY_POINT"
 
   val all: List[FrameworkModel] =
-    List(SolidityModel, RailsModel, PythonWebModel, JavaWebModel, ExpressModel, GoWebModel, AspNetModel)
+    List(
+      SolidityModel,
+      RailsModel,
+      PythonWebModel,
+      JavaWebModel,
+      ExpressModel,
+      GoWebModel,
+      AspNetModel,
+      PhpWebModel,
+      RustWebModel
+    )
 
   def applicable(cpg: Cpg): List[FrameworkModel] = all.filter(_.appliesTo(cpg))
 }

@@ -1,15 +1,110 @@
 {
   "comment": "Open source projects used to measure the frontends. Only public code: never add client code or private repositories.",
   "projects": [
-    {"name": "openzeppelin-contracts", "language": "SOLIDITY", "url": "https://github.com/OpenZeppelin/openzeppelin-contracts", "ref": "v5.1.0", "subdir": "contracts"},
-    {"name": "uniswap-v2-core", "language": "SOLIDITY", "url": "https://github.com/Uniswap/v2-core", "ref": "v1.0.1", "subdir": "contracts"},
-    {"name": "solmate", "language": "SOLIDITY", "url": "https://github.com/transmissions11/solmate", "ref": "v7", "subdir": "src"},
-    {"name": "damn-vulnerable-defi", "language": "SOLIDITY", "url": "https://github.com/theredguild/damn-vulnerable-defi", "ref": "v4.1.0", "subdir": "src"},
-    {"name": "railsgoat", "language": "RUBYSRC", "url": "https://github.com/OWASP/railsgoat", "ref": "main", "subdir": "."},
-    {"name": "nodegoat", "language": "JSSRC", "url": "https://github.com/OWASP/NodeGoat", "ref": "v1.4", "subdir": "app"},
-    {"name": "pygoat", "language": "PYTHONSRC", "url": "https://github.com/adeyosemanputra/pygoat", "ref": "v3.0.0", "subdir": "."},
-    {"name": "webgoat", "language": "JAVASRC", "url": "https://github.com/WebGoat/WebGoat", "ref": "v2023.8", "subdir": "src/main/java"},
-    {"name": "webgoat.net", "language": "CSHARPSRC", "url": "https://github.com/OWASP/WebGoat.NET", "ref": "master", "subdir": "."},
-    {"name": "rustlings", "language": "RUST", "url": "https://github.com/rust-lang/rustlings", "ref": "v6.5.0", "subdir": "."}
+    {
+      "name": "openzeppelin-contracts",
+      "language": "SOLIDITY",
+      "url": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+      "ref": "v5.1.0",
+      "subdir": "contracts"
+    },
+    {
+      "name": "uniswap-v2-core",
+      "language": "SOLIDITY",
+      "url": "https://github.com/Uniswap/v2-core",
+      "ref": "v1.0.1",
+      "subdir": "contracts"
+    },
+    {
+      "name": "solmate",
+      "language": "SOLIDITY",
+      "url": "https://github.com/transmissions11/solmate",
+      "ref": "v7",
+      "subdir": "src"
+    },
+    {
+      "name": "damn-vulnerable-defi",
+      "language": "SOLIDITY",
+      "url": "https://github.com/theredguild/damn-vulnerable-defi",
+      "ref": "v4.1.0",
+      "subdir": "src"
+    },
+    {
+      "name": "railsgoat",
+      "language": "RUBYSRC",
+      "url": "https://github.com/OWASP/railsgoat",
+      "ref": "main",
+      "subdir": "."
+    },
+    {
+      "name": "nodegoat",
+      "language": "JSSRC",
+      "url": "https://github.com/OWASP/NodeGoat",
+      "ref": "v1.4",
+      "subdir": "app"
+    },
+    {
+      "name": "pygoat",
+      "language": "PYTHONSRC",
+      "url": "https://github.com/adeyosemanputra/pygoat",
+      "ref": "v3.0.0",
+      "subdir": "."
+    },
+    {
+      "name": "webgoat",
+      "language": "JAVASRC",
+      "url": "https://github.com/WebGoat/WebGoat",
+      "ref": "v2023.8",
+      "subdir": "src/main/java"
+    },
+    {
+      "name": "webgoat.net",
+      "language": "CSHARPSRC",
+      "url": "https://github.com/OWASP/WebGoat.NET",
+      "ref": "master",
+      "subdir": "."
+    },
+    {
+      "name": "rustlings",
+      "language": "RUST",
+      "url": "https://github.com/rust-lang/rustlings",
+      "ref": "v6.5.0",
+      "subdir": "."
+    },
+    {
+      "name": "dvwa",
+      "language": "PHP",
+      "url": "https://github.com/digininja/DVWA",
+      "ref": "2.5",
+      "subdir": "."
+    },
+    {
+      "name": "laravel-skeleton",
+      "language": "PHP",
+      "url": "https://github.com/laravel/laravel",
+      "ref": "v13.11.0",
+      "subdir": "."
+    },
+    {
+      "name": "fastapi-template",
+      "language": "PYTHONSRC",
+      "url": "https://github.com/tiangolo/full-stack-fastapi-template",
+      "ref": "0.12.0",
+      "subdir": "backend/app"
+    },
+    {
+      "name": "axum-examples",
+      "language": "RUST",
+      "url": "https://github.com/tokio-rs/axum",
+      "ref": "axum-v0.8.9",
+      "subdir": "examples"
+    },
+    {
+      "name": "actix-examples",
+      "language": "RUST",
+      "url": "https://github.com/actix/examples",
+      "ref": "main",
+      "subdir": "basics"
+    }
   ]
 }
