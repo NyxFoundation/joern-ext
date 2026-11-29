@@ -1,174 +1,298 @@
+<div align="center">
+
 # joern-ext
 
-Extensions to [Joern](https://joern.io) maintained by NyxFoundation: language frontends Joern does not
-ship, framework models that mark entry points, data-flow semantics for built-ins and libraries, a
-runner that applies all of it in one command, and a bench harness to measure frontends on real code.
+**Code property graphs that know your framework.**
 
-Joern itself is **not forked**. Everything here builds against the Joern artifacts published to Maven
-Central and is pinned to one upstream release (`joernVersion` in `build.sbt`). The native AST
-generators live in [NyxFoundation/joern-astgen](https://github.com/NyxFoundation/joern-astgen),
-mirroring the upstream split between `joernio/joern` and `joernio/astgen-monorepo`.
+A [Joern](https://joern.io) distribution with a Solidity frontend, entry-point and taint models for
+nine languages, and one command that turns source code into a queryable, tagged CPG.
 
-## Layout
+[![CI](https://github.com/NyxFoundation/joern-ext/actions/workflows/ci.yml/badge.svg)](https://github.com/NyxFoundation/joern-ext/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/NyxFoundation/joern-ext?sort=semver&color=success)](https://github.com/NyxFoundation/joern-ext/releases/latest)
+[![ghcr.io](https://img.shields.io/badge/ghcr.io-joern--ext-2496ed?logo=docker&logoColor=white)](https://github.com/NyxFoundation/joern-ext/pkgs/container/joern-ext)
+[![Joern](https://img.shields.io/badge/Joern-4.0.695-5c6bc0)](https://github.com/joernio/joern/releases/tag/v4.0.695)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-| Path | What | Status |
-| ---- | ---- | ------ |
-| `frontends/solidity2cpg` | Solidity frontend (`@solidity-parser/parser` via `solidityastgen`, no compiler needed) | first release: contracts, inheritance, modifiers, events/errors, Yul, tuple lowering, inherited-call resolution |
-| `overlays` | Framework models (`ENTRY_POINT` tags) as a Joern layer and a Joern plugin zip | Solidity, Rails, Flask/FastAPI/Django/DRF, Spring/JAX-RS/servlets, Express/Fastify, Go net/http/gin, ASP.NET (MVC, minimal APIs, WebForms), PHP (Laravel, Symfony, plain scripts), Rust (axum, actix-web, rocket) |
-| `semantics` | Data-flow semantics in Joern's DSL, bundled per language and loadable per run | `solidity.semantics` (built-ins, ABI, low-level calls, Yul) |
-| `runner` | `joern-ext` CLI: parse, overlays, data flow, export, stats | in-process for Solidity, Java, Python and Ruby (with Joern's post-processing); `joern-parse` of the pinned distribution for JavaScript, Go, C#, PHP, C/C++, Kotlin, Swift, Rust |
-| `bench` | Corpus of open source projects and a script that collects `stats.json` per project | Solidity, Ruby, JavaScript, Python, Java, C#, Rust, PHP projects pinned |
-| `docker` | Image with the pinned Joern distribution plus this repository's runner | `ghcr.io/nyxfoundation/joern-ext` |
+[Quick start](#quick-start) · [What it adds](#what-it-adds-to-joern) · [Languages](#languages) ·
+[Install](#install) · [Accuracy](bench/README.md) · [Solidity frontend](docs/solidity2cpg.md)
 
-## Build
+</div>
 
-Requires JDK 21 and sbt (the build itself fetches sbt 1.11.7).
+---
+
+## Quick start
+
+No install, no JDK. One command turns a codebase into a CPG with the base layers, data flow,
+entry-point tags and taint tags already applied:
 
 ```bash
-sbt test                 # all modules; downloads solidityastgen from joern-astgen releases
+docker run --rm -v "$PWD/contracts:/src:ro" -v "$PWD/out:/out" \
+  ghcr.io/nyxfoundation/joern-ext:latest run --in /src --out /out
+```
+
+```
+out/
+├── cpg.bin       a normal Joern CPG, enriched and tagged
+├── stats.json    counts and ratios: call resolution, type recovery, entry points, sources, sinks
+├── report.json   files processed and non-fatal problems
+└── export/       graphs you asked for with --export (pdg, cpg14, ddg, ...)
+```
+
+Then open it with the Joern console that ships in the same image:
+
+```bash
+docker run --rm -it -v "$PWD/out:/out" --entrypoint joern \
+  ghcr.io/nyxfoundation/joern-ext:latest /out/cpg.bin
+```
+
+## What a tagged CPG buys you
+
+Take this contract:
+
+```solidity
+contract Bank {
+    mapping(address => uint) balances;
+    function withdraw(address payable to, uint amount) external {
+        (bool ok, ) = to.call{value: amount}("");
+        require(ok);
+        balances[msg.sender] -= amount;
+    }
+}
+```
+
+Stock Joern gives you the syntax. joern-ext also tells you which methods an attacker can reach and
+which calls are dangerous, so the taint question is three lines instead of a project-specific hunt:
+
+```scala
+joern> cpg.method.where(_.tag.nameExact("ENTRY_POINT")).name.l
+res0: List[String] = List("withdraw")
+
+joern> cpg.tag.nameExact("SINK").value.l.distinct
+res1: List[String] = List("solidity:call:external-call", "solidity:call:yul")
+
+joern> val sources = cpg.method.where(_.tag.nameExact("ENTRY_POINT")).parameter
+joern> val sinks   = cpg.call.where(_.tag.nameExact("SINK")).argument
+joern> sinks.reachableByFlows(sources).size
+res2: Int = 1
+```
+
+The same two tag names work across all nine languages. Tag values say *why*
+(`solidity:public:payable`, `spring:GET /users/{id}`, `python:command:subprocess`), so a report can
+quote the reason instead of a node id.
+
+## Languages
+
+| Language | Frontend | How it runs | Entry points | Sources & sinks |
+| -------- | -------- | ----------- | ------------ | --------------- |
+| **Solidity** | `solidity2cpg` (ours) | in-process | `public`/`external`, `receive`, `fallback`, getters | `msg.*`, `tx.origin`, external calls, Yul |
+| **Java** | `javasrc2cpg` | in-process | Spring `@*Mapping`, JAX-RS, servlets | `getParameter`, Spring binding → JDBC, Runtime, XXE, LDAP |
+| **Python** | `pysrc2cpg` | in-process | Flask, FastAPI, Django, DRF routers | `request.*` → `subprocess`, `eval`, pickle, SQL |
+| **Ruby** | `rubysrc2cpg` | in-process | Rails controllers matched to `config/routes.rb` | `params` → `eval`, `system`, `constantize`, SQL |
+| **JavaScript / TS** | `jssrc2cpg` | needs Joern dist | Express, Fastify, Koa | `req.body/query` → `child_process`, `eval`, SQL |
+| **PHP** | `php2cpg` | needs Joern dist + `php` | Laravel, Symfony, plain scripts | `$_GET`/`$_POST` → `mysqli_query`, `system`, `include` |
+| **Go** | `gosrc2cpg` | needs Joern dist | `net/http`, gin, echo, chi | `FormValue`, `r.Body` → `exec.Command`, SQL |
+| **C#** | `csharpsrc2cpg` | needs Joern dist | ASP.NET MVC, minimal APIs, WebForms | `Request.*`, `[FromBody]` → ADO.NET, `Process` |
+| **Rust** | `rust2cpg` | needs Joern dist | axum, actix-web, rocket | extractors → `Command`, sqlx, unsafe |
+| C/C++, Kotlin, Swift, Ghidra, ABAP | upstream | needs Joern dist | not modelled yet | not modelled yet |
+
+"In-process" means the frontend runs inside `joern-ext` with no extra setup. The others need a Joern
+distribution, which **the Docker image already contains** — only matters if you install from a zip.
+
+## Install
+
+<details open>
+<summary><b>Docker</b> (recommended)</summary>
+
+```bash
+docker pull ghcr.io/nyxfoundation/joern-ext:latest
+```
+
+Tags: `latest`, `vX.Y.Z`, and `vX.Y.Z-joern<joernVersion>` when you need to pin both versions.
+The image carries the full Joern distribution and the astgen binaries, so it works offline.
+
+For a persistent workspace there is a compose file:
+
+```bash
+SRC=./contracts OUT=./out docker compose run --rm joern-ext run --in /src --out /out
+SRC=./contracts OUT=./out docker compose run --rm --entrypoint joern joern-ext /out/cpg.bin
+```
+
+</details>
+
+<details>
+<summary><b>Release zip</b> (no Docker, needs JDK 21)</summary>
+
+```bash
+curl -LO https://github.com/NyxFoundation/joern-ext/releases/latest/download/joern-ext-v0.8.0.zip
+unzip joern-ext-v0.8.0.zip -d joern-ext && ./joern-ext/bin/joern-ext --help
+```
+
+Solidity, Java, Python and Ruby work out of the box. For the other languages point `JOERN_HOME` at a
+[Joern distribution](https://github.com/joernio/joern/releases).
+
+</details>
+
+<details>
+<summary><b>Plugin for an existing Joern</b></summary>
+
+Adds the entry-point and taint tagging to a stock Joern console, without the Solidity frontend:
+
+```bash
+joern --add-plugin frameworkmodels-0.8.0.zip
+joern> run.frameworkModels
+```
+
+</details>
+
+<details>
+<summary><b>From source</b> (JDK 21, sbt)</summary>
+
+```bash
+sbt test                 # all modules
 sbt runner/stage         # runner/target/universal/stage/bin/joern-ext
-sbt solidity2cpg/stage   # the frontend on its own (frontends/solidity2cpg/target/universal/stage)
-sbt overlays/pluginZip   # overlays/target/joernext-frameworkmodels-<version>.zip for `joern --add-plugin`
+sbt overlays/pluginZip   # the Joern plugin zip
 ```
 
 The `solidityastgen` binary is downloaded at build time from the release pinned in
-`frontends/solidity2cpg/src/main/resources/application.conf`. Set `SOLIDITY_ASTGEN_BIN` to a locally
-built binary (or put `solidityastgen` on the PATH) to skip the download, e.g. while developing the
-generator.
+`frontends/solidity2cpg/src/main/resources/application.conf`. Set `SOLIDITY_ASTGEN_BIN` to skip the
+download while developing the generator in
+[NyxFoundation/joern-astgen](https://github.com/NyxFoundation/joern-astgen).
 
-## Run
+</details>
 
-```bash
-joern-ext run --in contracts/ --out out/ --export pdg --export cpg14
-#   out/cpg.bin       the CPG with base layers, data flow and framework models applied
-#   out/report.json   files processed and non-fatal problems (Joern scan report)
-#   out/stats.json    counts and ratios, see bench/README.md
-#   out/export/pdg/   one .dot per method
-joern-ext run --in app/ --language RUBYSRC --joern-home /opt/joern/joern-cli --out out/
-joern-ext enrich --cpg out/cpg.bin --semantics my.semantics --export ddg --out out/
-joern-ext stats --cpg out/cpg.bin
-```
-
-`--language` defaults to the extension that occurs most often below `--in`. Solidity, Java
-(`JAVASRC`), Python (`PYTHONSRC`) and Ruby (`RUBYSRC`) run in-process, including the type-recovery
-post-processing that `joern-parse` would apply. Every other language needs a Joern distribution
-(`--joern-home` or `$JOERN_HOME`), which the Docker image provides. PHP additionally needs a `php`
-interpreter on the PATH (php2cpg runs Joern's bundled php-parser with it; the image has `php-cli`):
+## Usage
 
 ```bash
-docker run --rm -v "$PWD/contracts:/src" -v "$PWD/out:/out" ghcr.io/nyxfoundation/joern-ext:latest run --in /src --out /out --export pdg
+joern-ext run    --in <src> --out <dir> [--language <LANG>] [--export pdg] [--with-dependencies]
+joern-ext enrich --cpg <cpg.bin> --out <dir> [--semantics my.semantics] [--export ddg]
+joern-ext export --cpg <cpg.bin> --out <dir> --export pdg --format dot
+joern-ext stats  --cpg <cpg.bin>
 ```
 
-### Sources and sinks
+| Option | What it does |
+| ------ | ------------ |
+| `--language` | `SOLIDITY`, `JAVASRC`, `PYTHONSRC`, `RUBYSRC`, `JSSRC`, `PHP`, `GOLANG`, `CSHARPSRC`, `RUST`, ... Default: the extension that occurs most often below `--in` |
+| `--export` | `ast`, `cfg`, `cdg`, `ddg`, `pdg`, `cpg14`, `cpg`, `all`. Repeatable |
+| `--format` | `dot` (default), `graphml`, `graphson`, `neo4jcsv` |
+| `--semantics` | Extra data-flow semantics in Joern's DSL. Repeatable, see [`semantics/`](semantics/README.md) |
+| `--with-dependencies` | Let the frontend see the project's libraries, see below |
+| `--no-dataflow` | Skip the data-flow overlay when you only need structure |
+| `--no-name-linking` | Skip the name-based call linking |
+| `--joern-home` | Joern distribution for the languages that need one (or `$JOERN_HOME`) |
+| `--frontend-arg` | Pass anything else straight to the language frontend. Repeatable |
 
-The same layer tags where attacker-controlled data enters (`SOURCE`) and where it must not arrive
-unchecked (`SINK`), per language: PHP superglobals and Laravel request accessors, Django/Flask
-`request.*`, Rails `params`/`request`, Express `req.body/query/params`, servlet `getParameter` and
-Spring binding annotations, ASP.NET `Request.*` and `[FromBody]`, Go `FormValue`/`r.Body`, axum/actix
-extractors, Solidity `msg.*`/`tx.origin`/`block.*`; and as sinks SQL execution, command execution,
-code evaluation, file access, deserialization, outbound HTTP, HTML output, redirects, XML parsing,
-LDAP and, for Solidity, external calls, `selfdestruct` and Yul storage/call instructions. Tag values
-are `<language>:<category>:<what>` (`python:command:subprocess`), so a query can start from
-`cpg.tag.nameExact("SOURCE")` instead of guessing names per project. Rules match on names and code
-patterns (`overlays/.../SourcesAndSinks.scala`); `stats.json` reports `sources` and `sinks` counts.
+The result is a normal Joern CPG. `importCpg("out/cpg.bin")` in any Joern console works.
 
-### Call linking by name
+## What it adds to Joern
 
-After Joern's own layers the runner links calls the frontend left unresolved (`<unknownFullName>`,
-`<unresolvedNamespace>`) to the one project method with the same name and a compatible parameter
-count, when exactly one exists and the name is not a framework verb (`get`, `render`, `save`, ...).
-Functions assigned to properties (`this.getUserById = ...`) count by their property name. Every such
-link is tagged `CALL_LINKED_BY_NAME`, so a query can exclude or weight them; `--no-name-linking` turns
-the step off. Python and Ruby already get an equivalent step from Joern's post-processing.
+### Entry points — `ENTRY_POINT`
 
-### Dependencies
+An entry point is a method an outside party can reach. The frontend only knows syntax; the
+*framework* decides reachability. Nine models answer that per language:
 
-Without the project's dependencies a frontend only sees stubs for library calls. `--with-dependencies`
-turns on whatever dependency mode the frontend has:
+| Model | Marks | Example tag value |
+| ----- | ----- | ----------------- |
+| `solidity` | `public`/`external` functions, `receive`, `fallback`, generated getters | `solidity:public:payable` |
+| `rails` | controller actions matched against `config/routes.rb` (`get "/x", to:`, `resources`) | `rails:GET /health` |
+| `python-web` | Flask/FastAPI decorators, DRF `api_view` and routers, Django `path()` and `as_view()` | `flask:POST /x` |
+| `java-web` | Spring `@*Mapping`, JAX-RS verbs, servlet `doGet` | `spring:GET /users/{id}` |
+| `express` | `app.get(path, handler)` across Express, Fastify, Koa, routers | `express:GET /users` |
+| `go-web` | `http.HandleFunc`, `mux.Handle`, gin/echo/chi verbs | `go-web:HandleFunc /hello` |
+| `aspnet` | `[HttpGet]` actions, minimal APIs, WebForms `Page_Load`/`*_Click` | `aspnet:GET {id}` |
+| `php-web` | Laravel routes, Symfony `#[Route]`, any script reading `$_GET`/`$_POST` | `laravel:GET /users/{id}` |
+| `rust-web` | `#[get("/x")]` attributes, axum `.route()`, actix `.service()` | `rust-web:GET /hello` |
 
-| language | what happens | needs |
-| -------- | ------------ | ----- |
-| PHP | `--download-dependencies`: composer packages are fetched from Packagist and parsed as type stubs (laravel skeleton: 113 to 6988 known library methods) | network |
-| Java | `--fetch-dependencies`: Maven/Gradle artifacts are resolved for type information | network, build tool |
-| C# | `--download-dependencies`: NuGet packages are resolved for type information | network |
-| Go | `--fetch-dependencies`: `go mod` dependencies are resolved | network, go toolchain |
-| Kotlin | `--download-dependencies`: Maven/Gradle artifacts are resolved | network, build tool |
-| Python | the virtualenv at `--dependencies-path <path>` (default `.venv`) is parsed as input, so library bodies become part of the CPG | a populated venv, several minutes for large frameworks |
-| Solidity | nothing to fetch: Foundry `lib/` and Hardhat `node_modules/` are sources, just do not exclude them (`bench/run.sh --with-deps` keeps them) | |
-| Rust | `--expand-proc-macros`: `rust_ast_gen` runs build scripts and expands procedural macros | cargo toolchain; the expanded code currently adds many unhandled nodes, so measure before relying on it |
-
-Any other frontend option can be passed with `--frontend-arg <arg>` (repeatable). For Java, Python and
-Ruby this switches from the in-process frontend to the one of the Joern distribution at `--joern-home`.
-`bench/run.sh --with-deps` runs the corpus in this mode (results land in `<name>+deps.json`); `stats.json` then
-carries a `projectOnly` section with the numbers for the project's own files.
-
-The CPG is a normal Joern CPG: `importCpg("out/cpg.bin")` in the Joern console works, and
-`cpg.method.where(_.tag.nameExact("ENTRY_POINT"))` lists the entry points.
-
-## Framework models
-
-An entry point is a method an outside party can reach. The frontend only knows the syntax; the
-framework decides reachability, so the models live in `overlays` as `FrameworkModel`s and tag
-methods with `ENTRY_POINT` whose value says why:
-
-| model | language | what it marks | tag value |
-| ----- | -------- | ------------- | --------- |
-| `solidity` | SOLIDITY | `public`/`external` functions, `receive`, `fallback` | `solidity:public:payable` |
-| `rails` | RUBYSRC | public actions of `*Controller` classes, matched against `config/routes.rb` (`get "/x", to: "c#a"`, `resources :x`) | `rails:GET /health`, `rails:resources users#index`, `rails:public C#a` |
-| `python-web` | PYTHONSRC | Flask/FastAPI route decorators, DRF `api_view`, Django `path()` with functions or `as_view()` classes | `flask:POST /x`, `django:b/ BView.get` |
-| `java-web` | JAVASRC | Spring `@*Mapping` methods, JAX-RS verbs, servlet `doGet` etc. | `spring:GET /users/{id}`, `jaxrs:POST`, `servlet:doGet` |
-| `express` | JSSRC | `app.get(path, handler)` style registrations (Express, Fastify, Koa, routers) | `express:GET /users` |
-| `go-web` | GOLANG | `http.HandleFunc`, `mux.Handle`, gin/echo/chi verbs | `go-web:HandleFunc /hello` |
-| `aspnet` | CSHARPSRC | actions of `ControllerBase`/`*Controller` classes with `[HttpGet]` etc., minimal APIs `app.MapGet`, WebForms `Page_Load`/`*_Click` | `aspnet:GET {id}`, `aspnet:GET /ping`, `aspnet:webforms Login.Page_Load` |
-| `php-web` | PHP | Laravel `Route::get/post/.../resource` (closures, `[Ctrl::class, 'm']`, `'Ctrl@m'`), Symfony `#[Route]`, public actions of `*Controller` classes, and every script that reads `$_GET`/`$_POST`/`$_REQUEST`/`$_COOKIE`/`$_FILES`/`$_SERVER` | `laravel:GET /users/{id}`, `symfony:Route /x`, `php:script $_POST` |
-| `rust-web` | RUST | `#[actix_web::get("/x")]` / `#[rocket::get]` attributes, axum `Router::new().route("/x", get(h))`, actix `.route("/x", web::get().to(h))` | `rust-web:GET /hello` |
-
-Models match on names and literals, not on resolved types, so they work on CPGs built without
+Models match on names and literals, not resolved types, so they work on CPGs built without
 dependencies. Kotlin (Ktor) is not modelled yet.
 
-## Decision rules
+### Taint ends — `SOURCE` and `SINK`
 
-- **Bug or improvement in an upstream frontend** (Ruby, C#, Rust, ...): pull request to
-  `joernio/joern` first. A patched copy of a frontend is added here only while such a PR is pending
-  or was declined, as a snapshot at the pinned version plus patches.
-- **New language**: built here, offered upstream once it reaches the maturity upstream calls
-  "Medium". Solidity is the first.
-- **Framework models and semantics**: here. Semantics for widely used libraries are candidates for
-  Joern's `DefaultSemantics`.
-- **Changes to the CPG schema or the query engine**: the only reason to fork, and it would mean
-  forking `ShiftLeftSecurity/codepropertygraph` as well. Decided case by case.
+Where attacker-controlled data enters, and where it must not arrive unchecked. Categories are the
+same across languages: `sql`, `command`, `code`, `file`, `deserialize`, `ssrf`, `xss`, `redirect`,
+`xxe`, `ldap`, plus `call`/`selfdestruct` for Solidity. Tag values read
+`<language>:<category>:<what>`, e.g. `php:request:superglobal`, `java:sql:jdbc`.
 
-## Versions
+Rules live in one readable table in
+[`SourcesAndSinks.scala`](overlays/src/main/scala/io/nyxfoundation/joernext/overlays/SourcesAndSinks.scala) —
+adding a framework is adding a row.
 
-- `build.sbt` pins `joernVersion` and `cpgVersion`; `./updateDependencies.sh` moves both to the
-  latest release and the `bump-joern` workflow opens a weekly pull request when tests pass.
-- Releases are tagged `vX.Y.Z`; the Docker image is also tagged `vX.Y.Z-joern<joernVersion>`.
-- `frontends/solidity2cpg/src/main/resources/application.conf` pins the `solidityastgen` release.
+### Call linking — `CALL_LINKED_BY_NAME`
 
-## solidity2cpg in short
+Dynamic languages leave most calls on values unresolved. After Joern's own layers the runner links
+them to the one project method with the same name and a compatible arity, when exactly one exists
+and the name is not a framework verb (`get`, `render`, `save`, ...). Links made from the receiver's
+declared type are tagged `CALL_LINKED_BY_RECEIVER_TYPE`. Both are tagged so a query can exclude or
+weight them. Measured gain: +54 calls on WebGoat, +28 on WebGoat.NET, +18 on NodeGoat.
 
-- `contract`, `library`, `interface` and `abstract contract` are `TYPE_DECL`s whose full name is the
-  contract name; `inheritsFromTypeFullName` lists the bases, so Joern's `TypeHierarchyPass` links them.
-- Functions are `C.f:<returnType>(<paramTypes>)`; constructors `C.<init>`, `receive`, `fallback`.
-  Visibility is a `MODIFIER`, mutability (`payable`, `view`, `pure`) and `override` are `ANNOTATION`s.
-- A modifier is a method; `function f() onlyOwner` calls `onlyOwner()` at the start of the body.
-- Events and custom errors are method stubs; `emit E(x)` and `revert Err(x)` call them.
-- State variables are `MEMBER`s, read and written as `this.x`; initializers go to `<clinit>`.
-- Built-ins are `<builtin>.require`, `<builtin>.keccak256`, `<builtin>.abi.encode`,
-  `<builtin>.address.call` (receiver as argument 0, `value`/`gas` as named arguments), ...
-- Casts and type conversions are `<operator>.cast`; `new C(..)` is `C.<init>`; `new T[](n)` is
-  `<operator>.alloc`.
-- `(a, b) = f()` is lowered to `tmp = f(); a = tmp[0]; b = tmp[1]` so that each target is a
-  definition for the data-flow engine.
-- Yul: instructions are `<yul>.<name>` calls, `let` bindings are locals, Yul functions are nested
-  methods.
-- Calls to functions of base contracts and to libraries by name are resolved after AST creation
-  (`InheritedCallResolutionPass`); state variables of bases declared in the same file are resolved.
+### Dependencies — `--with-dependencies`
 
-Known gaps: `using L for T` member calls stay dynamic and unresolved; state variables inherited from
-contracts in other files are plain identifiers; `super.f()` resolves from the first base; no type
-inference beyond declared types and literals.
+Without a project's libraries a frontend only sees stubs. Each frontend has its own mode:
+
+| Language | What happens | Needs |
+| -------- | ------------ | ----- |
+| PHP | composer packages fetched from Packagist as type stubs (113 → 6988 known methods on a Laravel skeleton) | network |
+| Java / Kotlin | Maven/Gradle artifacts resolved (named-callee ratio 0.78 → 0.83 on WebGoat) | network, build tool |
+| C# | NuGet packages resolved | network |
+| Go | `go mod` dependencies resolved | network, go toolchain |
+| Solidity | nothing to fetch: Foundry `lib/` and Hardhat `node_modules/` are sources, just keep them (call resolution 0.74 → **0.99**) | |
+| Python | the virtualenv at `--dependencies-path` is parsed as input; large and slow for the gain | a populated venv |
+| Rust | `--expand-proc-macros` runs build scripts; currently adds many unhandled nodes | cargo |
+
+When dependencies are in the CPG, `stats.json` adds a `projectOnly` section with the numbers for
+your own files. Full measurements: [`bench/README.md`](bench/README.md).
+
+### Solidity frontend
+
+Joern has no Solidity frontend. `solidity2cpg` builds one on `@solidity-parser/parser` — no compiler,
+no `solc` version matching, tolerant of syntax errors. Contracts, inheritance, modifiers lowered to
+calls, events and errors as stubs, `using for`, Yul, tuple destructuring, generated getters.
+Call resolution measures 0.94–1.00 on self-contained projects, and 0.99 once a project's
+libraries are checked out.
+
+Details and the CPG mapping: [`docs/solidity2cpg.md`](docs/solidity2cpg.md).
+
+## How accurate is it?
+
+`bench/` runs the whole thing over pinned open-source projects and records call resolution, type
+recovery, entry points and taint ends per project:
+
+```bash
+sbt runner/stage
+bench/run.sh                      # everything
+bench/run.sh --language SOLIDITY  # one language
+bench/run.sh --with-deps          # with each project's dependencies
+```
+
+Current numbers and what they mean: [`bench/README.md`](bench/README.md).
+
+## Project layout
+
+```
+frontends/solidity2cpg   the Solidity frontend
+overlays                 framework models, taint rules, call linking (also a Joern plugin)
+semantics                data-flow semantics per language, in Joern's DSL
+runner                   the joern-ext CLI
+bench                    corpus and measurement harness
+docker                   the image
+```
+
+## Design
+
+**Joern is not forked.** Everything builds against the artifacts Joern publishes to Maven Central and
+is pinned to one upstream release (`joernVersion` in `build.sbt`). Native AST generators live in
+[NyxFoundation/joern-astgen](https://github.com/NyxFoundation/joern-astgen), mirroring the upstream
+split between `joernio/joern` and `joernio/astgen-monorepo`.
+
+| Change | Where it goes |
+| ------ | ------------- |
+| Bug or improvement in an upstream frontend | Pull request to `joernio/joern` first. A patched copy lands here only while such a PR is pending or was declined |
+| New language | Built here, offered upstream once it reaches the maturity upstream calls "Medium". Solidity is the first |
+| Framework models, taint rules, semantics | Here. Semantics for widely used libraries are candidates for Joern's `DefaultSemantics` |
+| CPG schema or query engine | The only reason to fork, and it would mean forking `codepropertygraph` too. Decided case by case |
+
+A weekly workflow bumps `joernVersion` to the latest release and opens a pull request when the tests
+still pass.
 
 ## License
 
-Apache-2.0.
+[Apache-2.0](LICENSE), the same license as Joern.

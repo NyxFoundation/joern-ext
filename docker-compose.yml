@@ -1,0 +1,18 @@
+# Analyse a codebase with joern-ext, then query the resulting CPG interactively.
+#
+#   SRC=./contracts OUT=./out docker compose run --rm joern-ext run --in /src --out /out
+#   SRC=./contracts OUT=./out docker compose run --rm --entrypoint joern joern-ext /out/cpg.bin
+#
+# SRC defaults to ./src and OUT to ./out. Set JOERN_EXT_VERSION to pin a release instead of latest.
+services:
+  joern-ext:
+    image: ghcr.io/nyxfoundation/joern-ext:${JOERN_EXT_VERSION:-latest}
+    volumes:
+      - ${SRC:-./src}:/src:ro
+      - ${OUT:-./out}:/out
+    working_dir: /out
+    environment:
+      # the data-flow overlay is the memory-hungry step; raise this for large codebases
+      JAVA_OPTS: ${JAVA_OPTS:--Xmx8g}
+    # `docker compose run` passes the command through to the joern-ext entrypoint
+    command: ["--help"]

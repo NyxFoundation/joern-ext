@@ -31,7 +31,7 @@ jobs:
           echo "JOERN_VERSION=$JOERN_VERSION" >> $GITHUB_ENV
           (cd runner/target/universal/stage && zip -qr ../../../../joern-ext-${GITHUB_REF_NAME}.zip .)
           cp frontends/solidity2cpg/target/universal/solidity2cpg.zip solidity2cpg-${GITHUB_REF_NAME}.zip
-          cp overlays/target/joernext-*.zip .
+          cp overlays/target/frameworkmodels-*.zip .
           sha256sum *.zip > SHA256SUMS
       - name: GitHub release
         uses: softprops/action-gh-release@v2
@@ -39,7 +39,7 @@ jobs:
           files: |
             joern-ext-*.zip
             solidity2cpg-*.zip
-            joernext-*.zip
+            frameworkmodels-*.zip
             SHA256SUMS
           body: |
             Built against Joern ${{ env.JOERN_VERSION }}.
