@@ -25,6 +25,7 @@ Metrics (see `runner/.../Stats.scala`):
 | `typeRecoveryRatio` | identifiers with a type other than `ANY` |
 | `unknownNodes` | constructs the frontend could not lower |
 | `entryPoints` | methods tagged `ENTRY_POINT` by the framework models |
+| `sources`, `sinks` | nodes tagged `SOURCE` / `SINK` by the per-language taint rules |
 
 Rules:
 

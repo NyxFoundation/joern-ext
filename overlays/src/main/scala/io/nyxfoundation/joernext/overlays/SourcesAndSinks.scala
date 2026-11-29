@@ -1,0 +1,815 @@
+package io.nyxfoundation.joernext.overlays
+
+import io.shiftleft.codepropertygraph.generated.{Cpg, EdgeTypes}
+import io.shiftleft.codepropertygraph.generated.nodes.{Call, CfgNode, Identifier, MethodParameterIn, NewTag}
+import io.shiftleft.passes.CpgPass
+import io.shiftleft.semanticcpg.language.*
+
+import scala.util.matching.Regex
+
+/** Where attacker-controlled data enters (`SOURCE`) and where it must not arrive unchecked (`SINK`), per language and
+  * framework. These are the two ends of every taint question; tagging them in the CPG means a query can
+  * start from `cpg.tag.nameExact("SOURCE")` instead of guessing names per project.
+  *
+  * Matching is by name and code pattern, so it works on CPGs built without dependencies. Tag values are
+  * `<language>:<category>:<what>`, e.g. `php:request:$_GET`, `python:command:subprocess.Popen`.
+  */
+object SourcesAndSinks {
+  val SourceTag = "SOURCE"
+  val SinkTag   = "SINK"
+
+  /** A rule matches calls by name (and optionally by a regex on the receiver/code) or identifiers by name. */
+  sealed trait Rule { def category: String; def what: String }
+  final case class CallRule(category: String, what: String, names: Set[String], codePattern: Option[Regex] = None)
+      extends Rule
+  final case class IdentifierRule(category: String, what: String, names: Set[String]) extends Rule
+
+  /** field accesses such as `msg.sender`, `request.GET`, `req.body` */
+  final case class MemberRule(category: String, what: String, receivers: Set[String], members: Set[String]) extends Rule
+
+  /** parameters of entry points whose type matches (axum `Query<..>`, Spring `@RequestParam`) */
+  final case class ParameterRule(category: String, what: String, typePattern: Regex) extends Rule
+
+  final case class LanguageRules(languages: Set[String], prefix: String, sources: List[Rule], sinks: List[Rule])
+
+  private def r(p: String): Regex = p.r
+
+  val php: LanguageRules = LanguageRules(
+    Set("PHP"),
+    "php",
+    sources = List(
+      IdentifierRule("request", "superglobal", Set("_GET", "_POST", "_REQUEST", "_COOKIE", "_FILES", "_SERVER")),
+      MemberRule(
+        "request",
+        "laravel-request",
+        Set("request", "$request"),
+        Set("input", "get", "post", "query", "all", "json", "cookie", "header", "file")
+      ),
+      CallRule("request", "filter_input", Set("filter_input", "getenv"))
+    ),
+    sinks = List(
+      CallRule(
+        "sql",
+        "query",
+        Set(
+          "mysqli_query",
+          "mysql_query",
+          "pg_query",
+          "sqlite_query",
+          "mysqli_multi_query",
+          "mysqli_real_query",
+          "pg_send_query",
+          "query",
+          "exec",
+          "execute",
+          "prepare",
+          "select",
+          "whereRaw",
+          "selectRaw",
+          "orderByRaw",
+          "statement",
+          "raw"
+        )
+      ),
+      CallRule(
+        "command",
+        "shell",
+        Set("system", "shell_exec", "passthru", "popen", "proc_open", "pcntl_exec", "escapeshellcmd")
+      ),
+      CallRule(
+        "code",
+        "eval",
+        Set("eval", "assert", "create_function", "call_user_func", "call_user_func_array", "preg_replace")
+      ),
+      CallRule(
+        "file",
+        "filesystem",
+        Set(
+          "file_get_contents",
+          "file_put_contents",
+          "fopen",
+          "readfile",
+          "include",
+          "require",
+          "include_once",
+          "require_once",
+          "unlink",
+          "move_uploaded_file"
+        )
+      ),
+      CallRule("deserialize", "unserialize", Set("unserialize")),
+      CallRule("ssrf", "curl", Set("curl_setopt", "curl_exec", "fsockopen")),
+      CallRule("xss", "output", Set("echo", "print", "printf", "header"))
+    )
+  )
+
+  val python: LanguageRules = LanguageRules(
+    Set("PYTHONSRC", "PYTHON"),
+    "python",
+    sources = List(
+      MemberRule(
+        "request",
+        "request",
+        Set("request", "self.request"),
+        Set(
+          "GET",
+          "POST",
+          "FILES",
+          "COOKIES",
+          "META",
+          "body",
+          "data",
+          "args",
+          "form",
+          "json",
+          "values",
+          "cookies",
+          "headers",
+          "files",
+          "query_params",
+          "path"
+        )
+      ),
+      CallRule("request", "input", Set("input", "raw_input", "getenv"))
+    ),
+    sinks = List(
+      CallRule("sql", "execute", Set("execute", "executemany", "executescript", "raw", "extra", "RawSQL", "text")),
+      CallRule(
+        "command",
+        "subprocess",
+        Set(
+          "system",
+          "popen",
+          "spawn",
+          "spawnl",
+          "execl",
+          "execv",
+          "execvp",
+          "Popen",
+          "call",
+          "check_call",
+          "check_output",
+          "run",
+          "getoutput",
+          "getstatusoutput"
+        ),
+        Some(r("(?s)^(os|subprocess|commands)\\."))
+      ),
+      CallRule("code", "eval", Set("eval", "exec", "compile", "__import__", "import_module")),
+      CallRule("file", "open", Set("open", "remove", "unlink", "rmtree", "send_file", "send_from_directory")),
+      CallRule(
+        "deserialize",
+        "pickle",
+        Set("loads", "load", "unsafe_load", "full_load"),
+        Some(r("(?s)^(pickle|cPickle|yaml|marshal|dill|jsonpickle)\\."))
+      ),
+      CallRule(
+        "ssrf",
+        "requests",
+        Set("get", "post", "put", "delete", "head", "request", "urlopen"),
+        Some(r("(?s)^(requests|urllib|urllib2|httpx|http\\.client|urllib\\.request)\\."))
+      ),
+      CallRule("xss", "template", Set("render_template_string", "mark_safe", "HttpResponse", "format_html", "Markup")),
+      CallRule("redirect", "redirect", Set("redirect", "HttpResponseRedirect"))
+    )
+  )
+
+  val ruby: LanguageRules = LanguageRules(
+    Set("RUBYSRC", "RUBY"),
+    "ruby",
+    sources = List(
+      IdentifierRule("request", "params", Set("params", "cookies", "request", "session")),
+      CallRule(
+        "request",
+        "params",
+        Set("params", "cookies", "request", "query_parameters", "request_parameters", "path_parameters")
+      )
+    ),
+    sinks = List(
+      CallRule(
+        "sql",
+        "query",
+        Set(
+          "find_by_sql",
+          "execute",
+          "exec_query",
+          "select_all",
+          "where",
+          "order",
+          "pluck",
+          "group",
+          "having",
+          "joins",
+          "update_all",
+          "delete_all",
+          "connection"
+        )
+      ),
+      CallRule(
+        "command",
+        "shell",
+        Set("system", "spawn", "exec", "popen", "popen3", "capture2", "capture3", "`", "<operator>.backtick")
+      ),
+      CallRule(
+        "code",
+        "eval",
+        Set(
+          "eval",
+          "instance_eval",
+          "class_eval",
+          "module_eval",
+          "send",
+          "public_send",
+          "__send__",
+          "constantize",
+          "safe_constantize",
+          "const_get",
+          "instance_variable_set"
+        )
+      ),
+      CallRule(
+        "file",
+        "filesystem",
+        Set("open", "read", "write", "readlines", "send_file", "render_to_string", "load", "require")
+      ),
+      CallRule(
+        "deserialize",
+        "marshal",
+        Set("load", "unsafe_load", "restore"),
+        Some(r("(?s)^(Marshal|YAML|Psych|Oj|JSON)\\."))
+      ),
+      CallRule("redirect", "redirect_to", Set("redirect_to")),
+      CallRule("xss", "render", Set("raw", "html_safe", "render"))
+    )
+  )
+
+  val javascript: LanguageRules = LanguageRules(
+    Set("JSSRC", "JAVASCRIPT"),
+    "javascript",
+    sources = List(
+      MemberRule(
+        "request",
+        "req",
+        Set("req", "request", "ctx.request", "event"),
+        Set(
+          "body",
+          "query",
+          "params",
+          "headers",
+          "cookies",
+          "url",
+          "path",
+          "files",
+          "queryStringParameters",
+          "pathParameters"
+        )
+      ),
+      MemberRule(
+        "request",
+        "location",
+        Set("window.location", "location", "document"),
+        Set("search", "hash", "href", "cookie", "referrer")
+      )
+    ),
+    sinks = List(
+      CallRule(
+        "command",
+        "child_process",
+        Set("exec", "execSync", "spawn", "spawnSync", "execFile", "execFileSync", "fork")
+      ),
+      CallRule(
+        "code",
+        "eval",
+        Set(
+          "eval",
+          "Function",
+          "setTimeout",
+          "setInterval",
+          "vm.runInNewContext",
+          "runInThisContext",
+          "runInNewContext"
+        )
+      ),
+      CallRule(
+        "sql",
+        "query",
+        Set(
+          "query",
+          "execute",
+          "raw",
+          "find",
+          "findOne",
+          "findOneAndUpdate",
+          "updateOne",
+          "updateMany",
+          "deleteOne",
+          "deleteMany",
+          "aggregate",
+          "$where"
+        )
+      ),
+      CallRule(
+        "file",
+        "fs",
+        Set(
+          "readFile",
+          "readFileSync",
+          "writeFile",
+          "writeFileSync",
+          "createReadStream",
+          "createWriteStream",
+          "unlink",
+          "unlinkSync",
+          "readdir",
+          "sendFile",
+          "download",
+          "render"
+        )
+      ),
+      CallRule(
+        "xss",
+        "html",
+        Set("send", "write", "end", "innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "html")
+      ),
+      CallRule(
+        "ssrf",
+        "http",
+        Set("fetch", "get", "post", "request", "axios"),
+        Some(r("(?s)^(http|https|axios|fetch|request|got|superagent)\\b"))
+      ),
+      CallRule("redirect", "redirect", Set("redirect")),
+      CallRule(
+        "deserialize",
+        "deserialize",
+        Set("unserialize", "deserialize", "parse"),
+        Some(r("(?s)^(node-serialize|serialize|js-yaml|yaml)\\b"))
+      )
+    )
+  )
+
+  val java: LanguageRules = LanguageRules(
+    Set("JAVASRC", "JAVA"),
+    "java",
+    sources = List(
+      CallRule(
+        "request",
+        "servlet",
+        Set(
+          "getParameter",
+          "getParameterValues",
+          "getParameterMap",
+          "getHeader",
+          "getHeaders",
+          "getCookies",
+          "getQueryString",
+          "getInputStream",
+          "getReader",
+          "getRequestURI",
+          "getRequestURL",
+          "getPathInfo",
+          "getAttribute",
+          "getPart",
+          "getParts"
+        )
+      ),
+      ParameterRule(
+        "request",
+        "spring-binding",
+        r("(?s).*(RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|ModelAttribute|MatrixVariable).*")
+      )
+    ),
+    sinks = List(
+      CallRule(
+        "sql",
+        "jdbc",
+        Set(
+          "executeQuery",
+          "executeUpdate",
+          "execute",
+          "addBatch",
+          "prepareStatement",
+          "createQuery",
+          "createNativeQuery",
+          "createSQLQuery",
+          "nativeQuery",
+          "query",
+          "queryForObject",
+          "queryForList",
+          "update"
+        )
+      ),
+      CallRule("command", "runtime", Set("exec", "start"), Some(r("(?s)(Runtime|ProcessBuilder|getRuntime)"))),
+      CallRule("code", "reflection", Set("forName", "loadClass", "invoke", "eval", "newInstance", "defineClass")),
+      CallRule(
+        "file",
+        "file",
+        Set(
+          "<init>",
+          "newInputStream",
+          "newOutputStream",
+          "readAllBytes",
+          "readString",
+          "write",
+          "delete",
+          "createTempFile",
+          "transferTo",
+          "getResourceAsStream"
+        ),
+        Some(r("(?s)(File|Path|Files|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile)"))
+      ),
+      CallRule(
+        "deserialize",
+        "readObject",
+        Set("readObject", "readUnshared", "fromXML", "readValue", "unmarshal", "deserialize")
+      ),
+      CallRule(
+        "xss",
+        "response",
+        Set("println", "print", "write", "append", "sendError"),
+        Some(r("(?s)(getWriter|getOutputStream|response|out\\.)"))
+      ),
+      CallRule(
+        "ssrf",
+        "url",
+        Set(
+          "openConnection",
+          "openStream",
+          "connect",
+          "execute",
+          "exchange",
+          "getForObject",
+          "getForEntity",
+          "postForObject",
+          "newCall"
+        ),
+        Some(r("(?s)(URL|HttpClient|RestTemplate|WebClient|OkHttp|HttpURLConnection)"))
+      ),
+      CallRule(
+        "xxe",
+        "xml",
+        Set("parse", "newDocumentBuilder", "newSAXParser", "createXMLStreamReader", "unmarshal"),
+        Some(
+          r("(?s)(DocumentBuilder|SAXParser|XMLInputFactory|XMLReader|Unmarshaller|TransformerFactory|SchemaFactory)")
+        )
+      ),
+      CallRule("redirect", "sendRedirect", Set("sendRedirect", "setHeader", "addHeader")),
+      CallRule("ldap", "search", Set("search"), Some(r("(?s)(DirContext|LdapTemplate|InitialDirContext)")))
+    )
+  )
+
+  val csharp: LanguageRules = LanguageRules(
+    Set("CSHARPSRC", "CSHARP"),
+    "csharp",
+    sources = List(
+      MemberRule(
+        "request",
+        "Request",
+        Set("Request", "HttpContext.Request", "context.Request"),
+        Set(
+          "QueryString",
+          "Form",
+          "Params",
+          "Cookies",
+          "Headers",
+          "Body",
+          "Query",
+          "RouteValues",
+          "Files",
+          "InputStream",
+          "RawUrl",
+          "Url"
+        )
+      ),
+      ParameterRule("request", "binding", r("(?s).*(FromBody|FromQuery|FromRoute|FromForm|FromHeader).*"))
+    ),
+    sinks = List(
+      CallRule(
+        "sql",
+        "ado",
+        Set(
+          "ExecuteNonQuery",
+          "ExecuteReader",
+          "ExecuteScalar",
+          "ExecuteReaderAsync",
+          "ExecuteNonQueryAsync",
+          "SqlQuery",
+          "FromSqlRaw",
+          "ExecuteSqlRaw",
+          "ExecuteSqlCommand",
+          "Fill",
+          "<init>"
+        ),
+        Some(
+          r(
+            "(?s)(SqlCommand|SqliteCommand|MySqlCommand|OleDbCommand|OracleCommand|NpgsqlCommand|DataAdapter|ExecuteSql|FromSql)"
+          )
+        )
+      ),
+      CallRule("command", "process", Set("Start"), Some(r("(?s)Process"))),
+      CallRule(
+        "code",
+        "reflection",
+        Set("Invoke", "InvokeMember", "CompileAssemblyFromSource", "Eval", "Load", "LoadFrom"),
+        Some(r("(?s)(Assembly|Type|CodeDom|DataBinder|Activator)"))
+      ),
+      CallRule(
+        "file",
+        "file",
+        Set(
+          "ReadAllText",
+          "ReadAllBytes",
+          "WriteAllText",
+          "WriteAllBytes",
+          "Open",
+          "OpenRead",
+          "OpenWrite",
+          "Delete",
+          "Exists",
+          "SaveAs",
+          "MapPath",
+          "TransmitFile",
+          "WriteFile"
+        ),
+        Some(r("(?s)(File|Directory|Path|Server|Response|PostedFile)"))
+      ),
+      CallRule(
+        "deserialize",
+        "deserialize",
+        Set("Deserialize", "DeserializeObject", "ReadObject", "Unserialize"),
+        Some(
+          r(
+            "(?s)(BinaryFormatter|JavaScriptSerializer|JsonConvert|XmlSerializer|DataContract|SoapFormatter|LosFormatter|ObjectStateFormatter|NetDataContract)"
+          )
+        )
+      ),
+      CallRule(
+        "xss",
+        "response",
+        Set("Write", "WriteAsync", "Raw", "Html"),
+        Some(r("(?s)(Response|Html|Literal|InnerHtml)"))
+      ),
+      CallRule(
+        "ssrf",
+        "http",
+        Set(
+          "GetAsync",
+          "PostAsync",
+          "SendAsync",
+          "DownloadString",
+          "DownloadFile",
+          "GetStringAsync",
+          "Create",
+          "GetResponse"
+        ),
+        Some(r("(?s)(HttpClient|WebClient|WebRequest|HttpWebRequest|RestClient)"))
+      ),
+      CallRule("redirect", "Redirect", Set("Redirect", "RedirectPermanent", "LocalRedirect")),
+      CallRule("ldap", "ldap", Set("FindAll", "FindOne"), Some(r("(?s)DirectorySearcher")))
+    )
+  )
+
+  val go: LanguageRules = LanguageRules(
+    Set("GOLANG"),
+    "go",
+    sources = List(
+      CallRule(
+        "request",
+        "net/http",
+        Set(
+          "FormValue",
+          "PostFormValue",
+          "Query",
+          "Param",
+          "PostForm",
+          "GetQuery",
+          "GetPostForm",
+          "DefaultQuery",
+          "ShouldBind",
+          "ShouldBindJSON",
+          "BindJSON",
+          "Bind",
+          "Cookie",
+          "FormFile",
+          "ParseForm",
+          "ParseMultipartForm",
+          "Vars"
+        )
+      ),
+      MemberRule(
+        "request",
+        "request",
+        Set("r", "req", "request", "c.Request", "ctx.Request"),
+        Set("Body", "URL", "Header", "Form", "PostForm", "RequestURI", "MultipartForm")
+      )
+    ),
+    sinks = List(
+      CallRule(
+        "sql",
+        "database/sql",
+        Set(
+          "Query",
+          "QueryRow",
+          "Exec",
+          "QueryContext",
+          "ExecContext",
+          "QueryRowContext",
+          "Raw",
+          "Where",
+          "Order",
+          "Select",
+          "Prepare"
+        )
+      ),
+      CallRule(
+        "command",
+        "os/exec",
+        Set("Command", "CommandContext", "StartProcess", "Run", "Output", "CombinedOutput")
+      ),
+      CallRule(
+        "file",
+        "os",
+        Set(
+          "Open",
+          "OpenFile",
+          "ReadFile",
+          "WriteFile",
+          "Create",
+          "Remove",
+          "RemoveAll",
+          "ReadDir",
+          "ServeFile",
+          "Mkdir"
+        ),
+        Some(r("(?s)^(os|ioutil|io|filepath|http)\\."))
+      ),
+      CallRule(
+        "ssrf",
+        "net/http",
+        Set("Get", "Post", "Head", "Do", "NewRequest", "Dial", "DialContext"),
+        Some(r("(?s)^(http|client|net|url)\\."))
+      ),
+      CallRule(
+        "xss",
+        "template",
+        Set("HTML", "JS", "URL", "Fprintf", "Fprint", "Fprintln", "Write", "WriteString", "Execute"),
+        Some(r("(?s)^(template|w|fmt|io)\\."))
+      ),
+      CallRule("deserialize", "gob", Set("Decode", "Unmarshal"), Some(r("(?s)^(gob|yaml|xml)\\."))),
+      CallRule("redirect", "Redirect", Set("Redirect"))
+    )
+  )
+
+  val rust: LanguageRules = LanguageRules(
+    Set("RUST"),
+    "rust",
+    sources = List(
+      ParameterRule(
+        "request",
+        "extractor",
+        r(
+          "(?s).*(axum::extract|actix_web::web)::(Query|Path|Json|Form|Multipart|RawQuery|Bytes|String|Payload|Header).*"
+        )
+      ),
+      ParameterRule("request", "extractor", r("(?s)^(Query|Path|Json|Form)<.*"))
+    ),
+    sinks = List(
+      CallRule(
+        "command",
+        "process",
+        Set("new", "arg", "args", "spawn", "output", "status"),
+        Some(r("(?s)(Command|process::)"))
+      ),
+      CallRule(
+        "sql",
+        "sqlx",
+        Set("query", "query_as", "execute", "fetch_one", "fetch_all", "fetch_optional", "raw_sql", "prepare", "sql"),
+        Some(r("(?s)(sqlx|diesel|sea_orm|rusqlite|postgres|mysql|conn|pool|client)"))
+      ),
+      CallRule(
+        "file",
+        "fs",
+        Set(
+          "read",
+          "read_to_string",
+          "write",
+          "open",
+          "create",
+          "remove_file",
+          "remove_dir_all",
+          "read_dir",
+          "File::open",
+          "File::create"
+        ),
+        Some(r("(?s)(fs::|File::|tokio::fs|std::fs)"))
+      ),
+      CallRule(
+        "ssrf",
+        "reqwest",
+        Set("get", "post", "send", "request", "connect"),
+        Some(r("(?s)(reqwest|hyper|ureq|Client|TcpStream)"))
+      ),
+      CallRule(
+        "code",
+        "unsafe",
+        Set("from_raw_parts", "from_raw_parts_mut", "transmute", "from_utf8_unchecked", "get_unchecked", "set_len")
+      ),
+      CallRule(
+        "deserialize",
+        "serde",
+        Set("from_str", "from_slice", "from_reader", "deserialize"),
+        Some(r("(?s)(serde_json|serde_yaml|bincode|rmp_serde|toml|ron)"))
+      )
+    )
+  )
+
+  val solidity: LanguageRules = LanguageRules(
+    Set("SOLIDITY"),
+    "solidity",
+    sources = List(
+      MemberRule("transaction", "msg", Set("msg"), Set("sender", "value", "data", "sig")),
+      MemberRule("transaction", "tx", Set("tx"), Set("origin", "gasprice")),
+      MemberRule(
+        "block",
+        "block",
+        Set("block"),
+        Set("timestamp", "number", "coinbase", "difficulty", "prevrandao", "basefee", "blockhash")
+      ),
+      CallRule("input", "calldata", Set("decode", "calldataload"), Some(r("(?s)(abi\\.decode|calldataload)")))
+    ),
+    sinks = List(
+      CallRule(
+        "call",
+        "external-call",
+        Set("call", "delegatecall", "staticcall", "send", "transfer"),
+        Some(r("(?s)<builtin>\\.address\\.|\\.(call|delegatecall|staticcall|send|transfer)\\b"))
+      ),
+      CallRule(
+        "call",
+        "yul",
+        Set("call", "delegatecall", "callcode", "staticcall", "sstore", "create", "create2", "selfdestruct"),
+        Some(r("(?s).*"))
+      ),
+      CallRule("selfdestruct", "selfdestruct", Set("selfdestruct", "suicide")),
+      CallRule("assembly", "mstore", Set("mstore", "mstore8", "return", "revert"), Some(r("(?s).*"))),
+      CallRule("ether", "value", Set("<init>"), Some(r("(?s)new .*\\{value")))
+    )
+  )
+
+  val all: List[LanguageRules] = List(php, python, ruby, javascript, java, csharp, go, rust, solidity)
+
+  def rulesFor(cpg: Cpg): Option[LanguageRules] = {
+    val language = ModelSupport.language(cpg)
+    all.find(_.languages.contains(language))
+  }
+}
+
+class SourceSinkTagPass(cpg: Cpg) extends CpgPass(cpg) {
+  import SourcesAndSinks.*
+
+  override def run(diffGraph: DiffGraphBuilder): Unit = {
+    rulesFor(cpg).foreach { rules =>
+      def tag(node: CfgNode, name: String, rule: Rule): Unit = {
+        val t = NewTag().name(name).value(s"${rules.prefix}:${rule.category}:${rule.what}")
+        diffGraph.addNode(t)
+        diffGraph.addEdge(node, t, EdgeTypes.TAGGED_BY)
+      }
+      val calls       = cpg.call.l
+      val identifiers = cpg.identifier.l
+      val fieldAccess = calls.filter(_.name == "<operator>.fieldAccess")
+      val parameters  = cpg.method.filterNot(_.isExternal).parameter.l
+
+      def applyRule(rule: Rule, tagName: String): Unit = rule match {
+        case CallRule(_, _, names, pattern) =>
+          calls
+            .filter(c =>
+              names.contains(c.name) && pattern.forall(p => matchCandidates(c).exists(p.findFirstIn(_).isDefined))
+            )
+            .foreach(tag(_, tagName, rule))
+        case IdentifierRule(_, _, names) =>
+          identifiers.filter(i => names.contains(i.name)).foreach(tag(_, tagName, rule))
+        case MemberRule(_, _, receivers, members) =>
+          fieldAccess
+            .filter { access =>
+              val parts = access.code.split("\\.")
+              parts.length >= 2 && members.contains(parts.last) && receivers.contains(parts.dropRight(1).mkString("."))
+            }
+            .foreach(tag(_, tagName, rule))
+        case ParameterRule(_, _, typePattern) =>
+          parameters
+            .filter(p => typePattern.matches(p.typeFullName) || typePattern.matches(p.code))
+            .foreach(tag(_, tagName, rule))
+      }
+      rules.sources.foreach(applyRule(_, SourceTag))
+      rules.sinks.foreach(applyRule(_, SinkTag))
+    }
+  }
+
+  /** What a code pattern is matched against: the receiver's code (with a trailing dot, so `^os\\.` works), the method
+    * full name and the call's own code.
+    */
+  private def matchCandidates(call: Call): List[String] = {
+    val receiver = call.argument.find(_.argumentIndex == 0).map(_.code + ".").toList
+    val owner    = Option(call.methodFullName).filterNot(_.startsWith("<")).toList
+    receiver ++ owner ++ List(call.code)
+  }
+}

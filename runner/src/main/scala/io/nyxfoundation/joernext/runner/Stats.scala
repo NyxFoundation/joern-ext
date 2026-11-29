@@ -122,6 +122,8 @@ object Stats {
             )
           }
       ),
+      "sources"           -> cpg.tag.nameExact(io.nyxfoundation.joernext.overlays.SourcesAndSinks.SourceTag).size,
+      "sinks"             -> cpg.tag.nameExact(io.nyxfoundation.joernext.overlays.SourcesAndSinks.SinkTag).size,
       "entryPoints"       -> methods.count(_.tag.nameExact(FrameworkModels.TagEntryPoint).nonEmpty),
       "entryPointReasons" -> ujson.Obj.from(
         entryReasons.groupBy(identity).view.mapValues(v => ujson.Num(v.size)).toSeq.sortBy(_._1)

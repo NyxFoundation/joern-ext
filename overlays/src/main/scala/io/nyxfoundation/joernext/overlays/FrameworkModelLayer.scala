@@ -4,7 +4,7 @@ import io.shiftleft.semanticcpg.layers.{LayerCreator, LayerCreatorContext, Layer
 
 object FrameworkModelLayer {
   val overlayName: String = "frameworkModels"
-  val description: String = "Tags framework entry points (ENTRY_POINT) using the applicable framework models"
+  val description: String = "Tags framework entry points (ENTRY_POINT) and taint sources and sinks (SOURCE, SINK)"
 
   def defaultOpts = new FrameworkModelLayerOptions()
 }
@@ -21,5 +21,6 @@ class FrameworkModelLayer(opts: FrameworkModelLayerOptions = FrameworkModelLayer
   override def create(context: LayerCreatorContext): Unit = {
     val models = opts.models.getOrElse(FrameworkModels.applicable(context.cpg))
     new EntryPointTagPass(context.cpg, models).createAndApply()
+    new SourceSinkTagPass(context.cpg).createAndApply()
   }
 }

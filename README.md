@@ -59,6 +59,19 @@ interpreter on the PATH (php2cpg runs Joern's bundled php-parser with it; the im
 docker run --rm -v "$PWD/contracts:/src" -v "$PWD/out:/out" ghcr.io/nyxfoundation/joern-ext:latest run --in /src --out /out --export pdg
 ```
 
+### Sources and sinks
+
+The same layer tags where attacker-controlled data enters (`SOURCE`) and where it must not arrive
+unchecked (`SINK`), per language: PHP superglobals and Laravel request accessors, Django/Flask
+`request.*`, Rails `params`/`request`, Express `req.body/query/params`, servlet `getParameter` and
+Spring binding annotations, ASP.NET `Request.*` and `[FromBody]`, Go `FormValue`/`r.Body`, axum/actix
+extractors, Solidity `msg.*`/`tx.origin`/`block.*`; and as sinks SQL execution, command execution,
+code evaluation, file access, deserialization, outbound HTTP, HTML output, redirects, XML parsing,
+LDAP and, for Solidity, external calls, `selfdestruct` and Yul storage/call instructions. Tag values
+are `<language>:<category>:<what>` (`python:command:subprocess`), so a query can start from
+`cpg.tag.nameExact("SOURCE")` instead of guessing names per project. Rules match on names and code
+patterns (`overlays/.../SourcesAndSinks.scala`); `stats.json` reports `sources` and `sinks` counts.
+
 ### Call linking by name
 
 After Joern's own layers the runner links calls the frontend left unresolved (`<unknownFullName>`,
