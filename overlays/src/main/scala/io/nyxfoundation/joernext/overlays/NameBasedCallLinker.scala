@@ -1,7 +1,7 @@
 package io.nyxfoundation.joernext.overlays
 
 import io.joern.x2cpg.Defines
-import io.shiftleft.codepropertygraph.generated.{Cpg, EdgeTypes, PropertyNames}
+import io.shiftleft.codepropertygraph.generated.{Cpg, EdgeTypes, Properties, PropertyNames}
 import io.shiftleft.codepropertygraph.generated.nodes.{Call, Method, NewTag}
 import io.shiftleft.passes.CpgPass
 import io.shiftleft.semanticcpg.language.*
@@ -18,6 +18,9 @@ import io.shiftleft.semanticcpg.layers.{LayerCreator, LayerCreatorContext, Layer
   */
 object NameBasedCallLinker {
   val Tag = "CALL_LINKED_BY_NAME"
+
+  /** Links made from the declared type of the receiver (`x.f()` with `x: T` and `T.f` in the project). */
+  val ReceiverTag = "CALL_LINKED_BY_RECEIVER_TYPE"
 
   /** Names that occur in every framework and would link to arbitrary project methods. */
   val GenericNames: Set[String] = Set(
@@ -118,17 +121,50 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
       (params > args && method.parameter.filter(_.index > args).forall(_.code.contains("=")))
     }
 
-    cpg.call.filter(isUnresolved).filterNot(c => GenericNames.contains(c.name) || c.name.isEmpty).foreach { call =>
-      byName.get(call.name) match {
-        case Some(single :: Nil) if compatible(call, single) =>
-          diffGraph.setNodeProperty(call, PropertyNames.MethodFullName, single.fullName)
-          // the call graph layer linked the call to the stub of its unresolved name: replace that edge
-          call.outE(EdgeTypes.CALL).foreach(edge => diffGraph.removeEdge(edge))
-          diffGraph.addEdge(call, single, EdgeTypes.CALL)
-          val tag = NewTag().name(Tag).value(single.fullName)
-          diffGraph.addNode(tag)
-          diffGraph.addEdge(call, tag, EdgeTypes.TAGGED_BY)
-        case _ =>
+    // methods by declaring type (AST parent), with the inheritance chain by short name for the lookup
+    val methodsByType = internal.filter(_.astParentType == "TYPE_DECL").groupBy(_.astParentFullName)
+    val typeDecls     = cpg.typeDecl.filterNot(_.isExternal).l
+    val typeByFull    = typeDecls.map(t => t.fullName -> t).toMap
+    val typeByName    = typeDecls.groupBy(_.name)
+    def chain(fullName: String, seen: Set[String] = Set.empty): List[String] =
+      if (seen.contains(fullName)) Nil
+      else
+        fullName :: typeByFull.get(fullName).toList.flatMap(_.inheritsFromTypeFullName.l).flatMap { parent =>
+          val resolved =
+            if (typeByFull.contains(parent)) List(parent)
+            else typeByName.getOrElse(parent.split("[.:]").last.stripSuffix("<class>"), Nil).map(_.fullName)
+          resolved.flatMap(chain(_, seen + fullName))
+        }
+    def receiverTypes(call: Call): List[String] = call.argument.find(_.argumentIndex == 0).toList.flatMap { r =>
+      val declared = Option(r.property(Properties.TypeFullName)).filter(t => t.nonEmpty && t != Defines.Any)
+      val hints    = Option(r.property(Properties.DynamicTypeHintFullName)).toList.flatten
+      (declared.toList ++ hints).map(_.stripSuffix("<class>")).distinct
+    }
+    def byReceiverType(call: Call): List[Method] =
+      receiverTypes(call)
+        .flatMap(chain(_))
+        .flatMap(methodsByType.getOrElse(_, Nil))
+        .filter(_.name == call.name)
+        .distinct
+
+    def link(call: Call, method: Method, tagName: String): Unit = {
+      diffGraph.setNodeProperty(call, PropertyNames.MethodFullName, method.fullName)
+      call.outE(EdgeTypes.CALL).foreach(edge => diffGraph.removeEdge(edge))
+      diffGraph.addEdge(call, method, EdgeTypes.CALL)
+      val tag = NewTag().name(tagName).value(method.fullName)
+      diffGraph.addNode(tag)
+      diffGraph.addEdge(call, tag, EdgeTypes.TAGGED_BY)
+    }
+
+    cpg.call.filter(isUnresolved).filterNot(_.name.isEmpty).foreach { call =>
+      byReceiverType(call).filter(compatible(call, _)) match {
+        case method :: _ => link(call, method, ReceiverTag) // closest declaration in the chain first
+        case Nil if GenericNames.contains(call.name) => // generic names are only linked through the receiver type
+        case Nil                                     =>
+          byName.get(call.name) match {
+            case Some(single :: Nil) if compatible(call, single) => link(call, single, Tag)
+            case _                                               =>
+          }
       }
     }
   }

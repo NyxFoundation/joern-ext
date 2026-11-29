@@ -83,7 +83,12 @@ object Stats {
       "callsNonOperatorUnresolved" -> unresolvedNonOperator,
       "callsBuiltin"               -> builtinCalls,
       "callsLinkedByName"          -> calls.count(
-        _.tag.nameExact(io.nyxfoundation.joernext.overlays.NameBasedCallLinker.Tag).nonEmpty
+        _.tag
+          .nameExact(
+            io.nyxfoundation.joernext.overlays.NameBasedCallLinker.Tag,
+            io.nyxfoundation.joernext.overlays.NameBasedCallLinker.ReceiverTag
+          )
+          .nonEmpty
       ),
       "callsNonOperatorWithCallee" -> callsWithCallee,
       "callResolutionRatio"        -> ratio(callsWithCallee + builtinCalls, nonOperatorCalls.size),
