@@ -227,7 +227,7 @@ class SuperAndValueTypeTests extends Solidity2CpgSuite {
         |  function g() public override returns (uint) { return super.g() + 1; }
         |  function h(bytes memory x, uint128 v) public returns (bytes memory) {
         |    Price p = Price.wrap(v);
-        |    uint128 u = p.unwrap();
+        |    uint128 u = Price.unwrap(p) + p.unwrap();
         |    return bytes.concat(x, abi.encode(u));
         |  }
         |}
@@ -243,7 +243,8 @@ class SuperAndValueTypeTests extends Solidity2CpgSuite {
 
     "lower wrap and unwrap of a user-defined value type to casts" in {
       cpg.call.codeExact("Price.wrap(v)").l.map(c => (c.name, c.typeFullName)) shouldBe List((Operators.cast, "Price"))
-      cpg.call.codeExact("p.unwrap()").l.map(c => (c.name, c.typeFullName)) shouldBe List((Operators.cast, "uint128"))
+      cpg.call.code(".*unwrap\\(.*").nameExact(Operators.cast).l.map(c => (c.name, c.typeFullName)) shouldBe
+        List((Operators.cast, "uint128"), (Operators.cast, "uint128"))
     }
   }
 }

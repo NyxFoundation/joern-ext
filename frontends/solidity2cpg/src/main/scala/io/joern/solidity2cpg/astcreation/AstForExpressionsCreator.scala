@@ -500,6 +500,13 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
       // user-defined value type: `Price.wrap(x)` is a conversion to Price
       astForCast(node, scope.nestedTypeFullName(baseName).getOrElse(baseName), argAsts)
     } else if (
+      memberName == "unwrap" && !baseIsVariable && scope
+        .typeAliasOf(scope.nestedTypeFullName(baseName).getOrElse(baseName))
+        .isDefined
+    ) {
+      // `Price.unwrap(p)` is a conversion to the underlying type
+      astForCast(node, scope.typeAliasOf(scope.nestedTypeFullName(baseName).getOrElse(baseName)).get, argAsts)
+    } else if (
       baseName.nonEmpty && !baseIsVariable && (scope.isKnownType(baseName) || baseName.headOption.exists(_.isUpper))
     ) {
       // `Lib.f(x)` or `OtherContract.f(x)`: a static call into another type

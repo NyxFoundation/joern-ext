@@ -47,7 +47,9 @@ object Stats {
       call.methodFullName.contains(Defines.UnresolvedSignature) ||
       call.methodFullName == Defines.DynamicCallUnknownFullName
     }
-    val nonOperatorCalls      = calls.filterNot(_.name.startsWith("<operator>"))
+    // operators, and the nameless or `<synthetic>` calls some frontends emit for their own lowering (decorator
+    // application, constructor dispatch, context managers), are not user calls to resolve
+    val nonOperatorCalls      = calls.filterNot(c => c.name.isEmpty || c.name.startsWith("<"))
     val unresolvedNonOperator = nonOperatorCalls.count { call =>
       call.methodFullName.contains(Defines.UnresolvedNamespace) ||
       call.methodFullName.contains(Defines.UnresolvedSignature) ||

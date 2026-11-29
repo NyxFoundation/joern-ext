@@ -13,7 +13,8 @@
       "language": "SOLIDITY",
       "url": "https://github.com/Uniswap/v2-core",
       "ref": "v1.0.1",
-      "subdir": "contracts"
+      "subdir": "contracts",
+      "setup": "yarn install --ignore-scripts --frozen-lockfile --non-interactive"
     },
     {
       "name": "solmate",

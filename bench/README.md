@@ -38,15 +38,15 @@ Rules:
 
 | project | language | files | methods | calls | call resolution | named | type recovery | linked by name | entry points | sec |
 | ------- | -------- | ----: | ------: | ----: | --------------: | ----: | ------------: | -------------: | -----------: | --: |
-| openzeppelin-contracts v5.1.0 | SOLIDITY | 152 | 1634 | 3746 | 0.93 | 0.99 | 0.94 | 0 | 296 | 6 |
+| openzeppelin-contracts v5.1.0 | SOLIDITY | 152 | 1634 | 3746 | 0.93 | 0.99 | 0.94 | 7 | 296 | 6 |
 | solmate v7 | SOLIDITY | 23 | 195 | 496 | 0.98 | 1.00 | 0.92 | 0 | 85 | 3 |
 | uniswap-v2-core v1.0.1 | SOLIDITY | 12 | 132 | 136 | 0.93 | 0.93 | 0.94 | 0 | 35 | 3 |
 | damn-vulnerable-defi v4.1.0 | SOLIDITY | 53 | 711 | 681 | 0.73 | 0.73 | 0.88 | 0 | 229 | 4 |
-| railsgoat main | RUBYSRC | 97 | 390 | 868 | 0.16 | 0.72 | 0.55 | 0 | 68 | 7 |
-| pygoat v3.0.0 | PYTHONSRC | 114 | 854 | 3098 | 0.13 | 0.73 | 0.63 | 3 | 194 | 4 |
-| fastapi-template 0.12.0 | PYTHONSRC | 28 | 165 | 605 | 0.07 | 0.83 | 0.77 | 0 | 23 | 2 |
+| railsgoat main | RUBYSRC | 97 | 390 | 814 | 0.11 | 0.70 | 0.55 | 0 | 68 | 6 |
+| pygoat v3.0.0 | PYTHONSRC | 114 | 854 | 2605 | 0.12 | 0.85 | 0.63 | 3 | 194 | 4 |
+| fastapi-template 0.12.0 | PYTHONSRC | 28 | 165 | 497 | 0.04 | 0.98 | 0.77 | 0 | 23 | 2 |
 | webgoat v2023.8 | JAVASRC | 257 | 1363 | 4584 | 0.43 | 0.79 | 0.98 | 54 | 180 | 19 |
-| nodegoat v1.4 | JSSRC | 19 | 117 | 298 | 0.07 | 0.70 | 0.47 | 18 | 20 | 4 |
+| nodegoat v1.4 | JSSRC | 19 | 117 | 261 | 0.08 | 0.66 | 0.47 | 18 | 20 | 3 |
 | webgoat.net master | CSHARPSRC | 85 | 403 | 2068 | 0.15 | 0.67 | 0.89 | 28 | 90 | 9 |
 | rustlings v6.5.0 | RUST | 24 | 332 | 2016 | 0.20 | 0.98 | 0.98 | 0 | 0 | 9 |
 | axum-examples axum-v0.8.9 | RUST | 60 | 545 | 8857 | 0.03 | 0.99 | 0.99 | 0 | 100 | 21 |
@@ -56,6 +56,8 @@ Rules:
 
 Reading: `named` is the share of calls whose callee is known by full name (library stubs included);
 `call resolution` counts callees with a body (by full name or by a CALL edge) or a known built-in.
+Operators and the nameless or `<synthetic>` calls a frontend emits for its own lowering (pysrc2cpg's
+decorator application and constructor dispatch, for instance) are not counted as calls.
 The upstream frontends name most callees for Rust, PHP, Python and Java, but without the project's
 dependencies only a small share has a body. Ruby and JavaScript are weakest on both axes, which
 matches the maturity upstream reports. Entry points come from the framework models; `rustlings` has
