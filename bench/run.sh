@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Runs joern-ext over the corpus and collects stats.json per project into bench/results/.
 #
-#   bench/run.sh [--only <name>] [--language <LANG>]
+#   bench/run.sh [--only <name>] [--language <LANG>] [--with-deps]
+#
+# --with-deps runs each project's "setup" command once (e.g. creating a virtualenv) and passes
+# --with-dependencies to the runner; results are written as <name>+deps.json.
 #
 # Requires: git, jq, a staged runner (sbt runner/stage) and, for non-Solidity projects, JOERN_HOME.
 set -euo pipefail
@@ -13,11 +16,13 @@ WORK=${WORK:-$HERE/work}
 RESULTS=${RESULTS:-$HERE/results}
 ONLY=""
 LANG_FILTER=""
+WITH_DEPS=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --only) ONLY="$2"; shift 2 ;;
     --language) LANG_FILTER="$2"; shift 2 ;;
+    --with-deps) WITH_DEPS=1; shift ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -32,6 +37,9 @@ jq -c '.projects[]' "$HERE/corpus.json" | while read -r project; do
   url=$(echo "$project" | jq -r .url)
   ref=$(echo "$project" | jq -r .ref)
   subdir=$(echo "$project" | jq -r .subdir)
+  setup=$(echo "$project" | jq -r '.setup // empty')
+  extra_args=$(echo "$project" | jq -r '(.frontendArgs // []) | map("--frontend-arg \(.)") | join(" ")')
+  deps_path=$(echo "$project" | jq -r '.depsPath // empty')
   [ -n "$ONLY" ] && [ "$ONLY" != "$name" ] && continue
   [ -n "$LANG_FILTER" ] && [ "$LANG_FILTER" != "$language" ] && continue
 
@@ -45,11 +53,22 @@ jq -c '.projects[]' "$HERE/corpus.json" | while read -r project; do
     fi
   fi
   commit=$(git -C "$checkout" rev-parse HEAD)
-  out="$WORK/$name.out"
+  suffix=""
+  deps_args=""
+  if [ -n "$WITH_DEPS" ]; then
+    suffix="+deps"
+    deps_args="--with-dependencies${deps_path:+=$deps_path}"
+    if [ -n "$setup" ] && [ ! -f "$checkout/.bench-setup-done" ]; then
+      echo "== setup for $name: $setup"
+      (cd "$checkout" && bash -c "$setup") && touch "$checkout/.bench-setup-done" || echo "   setup failed"
+    fi
+  fi
+  out="$WORK/$name$suffix.out"
   rm -rf "$out"
   echo "== analysing $name ($language @ $commit)"
   start=$(date +%s)
-  if "$RUNNER" run --in "$checkout/$subdir" --out "$out" --language "$language" --exclude-regex '.*(test|tests|mocks?|node_modules|lib)/.*' 2> "$out.log"; then
+  # shellcheck disable=SC2086
+  if "$RUNNER" run --in "$checkout/$subdir" --out "$out" --language "$language" --exclude-regex '.*(test|tests|mocks?|node_modules|lib)/.*' $extra_args $deps_args 2> "$out.log"; then
     status=ok
   else
     status=failed
@@ -58,12 +77,12 @@ jq -c '.projects[]' "$HERE/corpus.json" | while read -r project; do
   end=$(date +%s)
   if [ -f "$out/stats.json" ]; then
     jq --arg name "$name" --arg commit "$commit" --arg status "$status" --argjson seconds $((end - start)) \
-      '. + {project: $name, commit: $commit, status: $status, seconds: $seconds}' "$out/stats.json" > "$RESULTS/$name.json"
+      '. + {project: $name, commit: $commit, status: $status, seconds: $seconds}' "$out/stats.json" > "$RESULTS/$name$suffix.json"
   else
     jq -n --arg name "$name" --arg commit "$commit" --arg status "$status" --arg language "$language" \
-      '{project: $name, commit: $commit, status: $status, language: $language}' > "$RESULTS/$name.json"
+      '{project: $name, commit: $commit, status: $status, language: $language}' > "$RESULTS/$name$suffix.json"
   fi
-  echo "   -> $RESULTS/$name.json"
+  echo "   -> $RESULTS/$name$suffix.json"
 done
 
 echo

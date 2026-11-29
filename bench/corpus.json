@@ -48,7 +48,9 @@
       "language": "PYTHONSRC",
       "url": "https://github.com/adeyosemanputra/pygoat",
       "ref": "v3.0.0",
-      "subdir": "."
+      "subdir": ".",
+      "setup": "uv venv .venv -q && uv pip install -q --python .venv/bin/python -r requirements.txt",
+      "depsPath": ".venv"
     },
     {
       "name": "webgoat",
@@ -90,7 +92,9 @@
       "language": "PYTHONSRC",
       "url": "https://github.com/tiangolo/full-stack-fastapi-template",
       "ref": "0.12.0",
-      "subdir": "backend/app"
+      "subdir": "backend/app",
+      "setup": "cd backend && uv venv .venv -q && uv pip install -q --python .venv/bin/python -e . || true",
+      "depsPath": "../.venv"
     },
     {
       "name": "axum-examples",

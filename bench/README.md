@@ -52,3 +52,16 @@ without the project's dependencies (framework and library calls stay stubs). Rub
 weakest on both axes, which matches the maturity upstream reports (Medium-Low / High) and is the
 reason the Joern plan starts with the Ruby frontend. Rust has no web framework model yet, hence 0
 entry points.
+
+## Dependencies (2026-11-29, `--with-dependencies`)
+
+| project | mode | effect |
+| ------- | ---- | ------ |
+| laravel skeleton | PHP `--download-dependencies` (composer, Packagist) | known library methods 113 to 6988 (typed stubs); calls to bodies unchanged (0.01), since the packages are parsed as stubs |
+| axum examples | Rust `--expand-proc-macros` (cargo) | +66 derived methods, but unknown nodes 70 to 827 and named-callee ratio 0.99 to 0.85: the expanded code hits constructs rust2cpg does not lower yet. Not worth it today |
+| pygoat | Python venv parsed as input (`--with-dependencies=.venv`) | CPG grows to 5389 files / 121k methods, 4 min and 12 GB heap; for the project's own files call resolution 0.09 to 0.10, type recovery 0.63 to 0.59. Marginal |
+
+Conclusion: dependency intake is cheap for PHP and Java (stubs with real signatures, which the
+data-flow engine's semantics can use) and expensive with little return for Python today. For Rust the
+lever is the frontend's macro support, an upstream topic. `stats.json` carries a `project` section
+with the numbers for the project's own files whenever dependencies are part of the CPG.

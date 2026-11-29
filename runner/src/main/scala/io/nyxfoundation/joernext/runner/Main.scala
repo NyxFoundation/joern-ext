@@ -28,7 +28,8 @@ object Main {
     maxNumberOfDefinitions: Int = 4000,
     joernHome: Option[String] = sys.env.get("JOERN_HOME"),
     excludeRegex: Option[String] = None,
-    frontendArgs: Seq[String] = Nil
+    frontendArgs: Seq[String] = Nil,
+    withDependencies: Option[String] = None
   )
 
   private val parser: OParser[Unit, Config] = {
@@ -73,7 +74,16 @@ object Main {
             opt[String]("frontend-arg")
               .unbounded()
               .action((x, c) => c.copy(frontendArgs = c.frontendArgs :+ x))
-              .text("extra argument passed to joern-parse (non-Solidity languages)")
+              .text("extra argument passed to the language frontend (in-process frontends then run from --joern-home)"),
+            opt[String]("with-dependencies")
+              .optional()
+              .valueName("[<path>]")
+              .action((x, c) => c.copy(withDependencies = Some(x)))
+              .text(
+                "let the frontend see the project's dependencies: PHP downloads composer packages, Java fetches " +
+                  "Maven/Gradle artifacts, Rust expands proc-macros (needs cargo), Python parses the virtualenv at " +
+                  "<path> (default .venv)"
+              )
           ) ++ common)*
         ),
       cmd("enrich")

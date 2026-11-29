@@ -11,6 +11,9 @@ private[overlays] object ModelSupport {
 
   def language(cpg: Cpg): String = cpg.metaData.language.headOption.getOrElse("")
 
+  /** The code of the receiver (argument index 0), or "" when the call has none. */
+  def receiverCode(call: Call): String = call.argument.find(_.argumentIndex == 0).map(_.code).getOrElse("")
+
   /** Unquotes a string literal; Python prefixes (`r'x'`, `b"x"`) and a Ruby symbol colon (`:users`) are dropped. */
   def stripQuotes(code: String): String = {
     val unprefixed = if (code.matches("^[rbfRBF]{1,2}[\"'].*")) code.dropWhile(c => c != '"' && c != '\'') else code
@@ -193,15 +196,19 @@ object PythonWebModel extends FrameworkModel {
     }
     // Django REST framework routers: `router.register("users", UserViewSet)` exposes the viewset actions
     val viewSets =
-      cpg.call.nameExact("register").filter(_.argument(0).code.toLowerCase.contains("router")).l.flatMap { call =>
-        val prefix = ModelSupport.literalArg(call).getOrElse("")
-        call.argument.isIdentifier.filter(_.argumentIndex == 2).name.l.flatMap { className =>
-          cpg.method
-            .filter(m => ViewSetActions.contains(m.name) && m.fullName.endsWith(s".$className.${m.name}"))
-            .map(m => (m, s"drf:$prefix $className.${m.name}"))
-            .l
+      cpg.call
+        .nameExact("register")
+        .filter(c => ModelSupport.receiverCode(c).toLowerCase.contains("router"))
+        .l
+        .flatMap { call =>
+          val prefix = ModelSupport.literalArg(call).getOrElse("")
+          call.argument.isIdentifier.filter(_.argumentIndex == 2).name.l.flatMap { className =>
+            cpg.method
+              .filter(m => ViewSetActions.contains(m.name) && m.fullName.endsWith(s".$className.${m.name}"))
+              .map(m => (m, s"drf:$prefix $className.${m.name}"))
+              .l
+          }
         }
-      }
     (decorated ++ urlPatterns ++ viewSets).iterator
   }
 }
@@ -246,7 +253,7 @@ object ExpressModel extends FrameworkModel {
 
   override def entryPoints(cpg: Cpg): Iterator[(Method, String)] = {
     cpg.call.filter(c => Verbs.contains(c.name)).iterator.flatMap { call =>
-      val receiver   = call.argument(0).code
+      val receiver   = ModelSupport.receiverCode(call)
       val frameworky = call.methodFullName.matches(".*(express|fastify|koa|router).*") || Receivers.contains(receiver)
       ModelSupport.literalArg(call) match {
         case Some(path) if frameworky =>

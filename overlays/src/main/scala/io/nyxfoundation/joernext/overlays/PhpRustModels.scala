@@ -106,7 +106,7 @@ object RustWebModel extends FrameworkModel {
     // axum `.route("/x", get(h))`, actix `.route("/x", web::get().to(h))` and `web::resource("/x").route(web::get().to(h))`
     val registered = cpg.call.nameExact("route").l.flatMap { call =>
       val path = ModelSupport.literalArg(call).orElse {
-        ResourcePattern.findFirstMatchIn(call.argument(0).code).map(_.group(1))
+        ResourcePattern.findFirstMatchIn(ModelSupport.receiverCode(call)).map(_.group(1))
       }
       path.toList.flatMap { p =>
         call.argument.filter(_.argumentIndex >= 1).ast.isMethodRef.l.flatMap { ref =>

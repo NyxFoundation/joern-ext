@@ -59,6 +59,22 @@ interpreter on the PATH (php2cpg runs Joern's bundled php-parser with it; the im
 docker run --rm -v "$PWD/contracts:/src" -v "$PWD/out:/out" ghcr.io/nyxfoundation/joern-ext:latest run --in /src --out /out --export pdg
 ```
 
+### Dependencies
+
+Without the project's dependencies a frontend only sees stubs for library calls. `--with-dependencies`
+turns on whatever dependency mode the frontend has:
+
+| language | what happens | needs |
+| -------- | ------------ | ----- |
+| PHP | `--download-dependencies`: composer packages are fetched from Packagist and parsed as type stubs (laravel skeleton: 113 to 6988 known library methods) | network |
+| Java | `--fetch-dependencies`: Maven/Gradle artifacts are resolved for type information | network, build tool |
+| Python | the virtualenv at `--with-dependencies=<path>` (default `.venv`) is parsed as input, so library bodies become part of the CPG | a populated venv, several minutes for large frameworks |
+| Rust | `--expand-proc-macros`: `rust_ast_gen` runs build scripts and expands procedural macros | cargo toolchain; the expanded code currently adds many unhandled nodes, so measure before relying on it |
+
+Any other frontend option can be passed with `--frontend-arg <arg>` (repeatable). For Java, Python and
+Ruby this switches from the in-process frontend to the one of the Joern distribution at `--joern-home`.
+`bench/run.sh --with-deps` runs the corpus in this mode (results land in `<name>+deps.json`).
+
 The CPG is a normal Joern CPG: `importCpg("out/cpg.bin")` in the Joern console works, and
 `cpg.method.where(_.tag.nameExact("ENTRY_POINT"))` lists the entry points.
 

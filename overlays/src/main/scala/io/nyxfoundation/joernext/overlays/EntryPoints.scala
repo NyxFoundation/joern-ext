@@ -65,12 +65,20 @@ object SolidityModel extends FrameworkModel {
   * `cpg.tag.nameExact("ENTRY_POINT").method`.
   */
 class EntryPointTagPass(cpg: Cpg, models: List[FrameworkModel]) extends CpgPass(cpg) {
+  private val logger = org.slf4j.LoggerFactory.getLogger(getClass)
+
   override def run(diffGraph: DiffGraphBuilder): Unit = {
     models.foreach { model =>
-      model.entryPoints(cpg).foreach { case (method, reason) =>
-        val tag = NewTag().name(FrameworkModels.TagEntryPoint).value(reason)
-        diffGraph.addNode(tag)
-        diffGraph.addEdge(method, tag, EdgeTypes.TAGGED_BY)
+      // one model failing on an unexpected shape must not take the others down
+      scala.util.Try(model.entryPoints(cpg).toList) match {
+        case scala.util.Success(entryPoints) =>
+          entryPoints.foreach { case (method, reason) =>
+            val tag = NewTag().name(FrameworkModels.TagEntryPoint).value(reason)
+            diffGraph.addNode(tag)
+            diffGraph.addEdge(method, tag, EdgeTypes.TAGGED_BY)
+          }
+        case scala.util.Failure(e) =>
+          logger.warn(s"framework model '${model.name}' failed: ${e.getMessage}", e)
       }
     }
   }

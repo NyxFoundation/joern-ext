@@ -145,6 +145,9 @@ object Pipeline {
     * `--exclude-regex` for some languages (PHP). The post-processing layers are applied by this runner instead.
     */
   private val frontendLaunchers: Map[String, String] = Map(
+    "JAVASRC"   -> "javasrc2cpg",
+    "PYTHONSRC" -> "pysrc2cpg",
+    "RUBYSRC"   -> "rubysrc2cpg",
     "JSSRC"     -> "jssrc2cpg.sh",
     "PHP"       -> "php2cpg",
     "GOLANG"    -> "gosrc2cpg",
@@ -159,11 +162,34 @@ object Pipeline {
     "ABAP"      -> "abap2cpg"
   )
 
+  /** The frontend options behind `--with-dependencies` for each language; `None` when the frontend has no such mode. */
+  private def dependencyArgs(language: String, path: Option[String]): Seq[String] = language match {
+    case "PHP"       => Seq("--download-dependencies")
+    case "JAVASRC"   => Seq("--fetch-dependencies")
+    case "RUST"      => Seq("--expand-proc-macros")
+    case "PYTHONSRC" => Seq("--venvDir", path.filter(_.nonEmpty).getOrElse(".venv"), "--ignoreVenvDir", "false")
+    case "SWIFTSRC" | "KOTLIN" | "CSHARPSRC" | "GOLANG" | "JSSRC" | "RUBYSRC" => Nil
+    case _                                                                    => Nil
+  }
+
   private def parse(config: Main.Config, language: String, cpgPath: Path, outDir: Path): Cpg = {
     Files.deleteIfExists(cpgPath)
+    val depArgs = config.withDependencies.toSeq.flatMap(p => dependencyArgs(language, Some(p)))
+    if (config.withDependencies.isDefined && depArgs.isEmpty) {
+      log(s"--with-dependencies has no effect for $language (the frontend has no dependency mode)")
+    }
+    val effective = config.copy(frontendArgs = depArgs ++ config.frontendArgs)
     inProcessFrontends.get(language) match {
-      case Some(newFrontend) => parseInProcess(config, language, newFrontend(), cpgPath, outDir)
-      case None              => parseWithJoernParse(config, language, cpgPath)
+      case Some(newFrontend) if effective.frontendArgs.isEmpty =>
+        parseInProcess(effective, language, newFrontend(), cpgPath, outDir)
+      case Some(_) if effective.joernHome.isDefined =>
+        log(s"frontend arguments given: running the $language frontend of the Joern distribution instead of in-process")
+        parseWithJoernParse(effective, language, cpgPath)
+      case Some(_) =>
+        throw new IllegalArgumentException(
+          s"frontend arguments for $language need a Joern distribution (--joern-home or JOERN_HOME); the in-process frontend takes none"
+        )
+      case None => parseWithJoernParse(effective, language, cpgPath)
     }
   }
 
