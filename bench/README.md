@@ -35,25 +35,25 @@ Rules:
   are placeholders to be replaced with a tag once a baseline is recorded.
 - `results/*.json` are not committed; summarise them in this file or a report.
 
-## Baseline (2026-11-29, Joern 4.0.695, joern-ext 0.5.0, no dependency download)
+## Baseline (2026-11-29, Joern 4.0.695, joern-ext 0.7.0, no dependency download)
 
-| project | language | files | methods | calls | call resolution | named | type recovery | linked by name | entry points | sec |
-| ------- | -------- | ----: | ------: | ----: | --------------: | ----: | ------------: | -------------: | -----------: | --: |
-| openzeppelin-contracts v5.1.0 | SOLIDITY | 152 | 1634 | 3746 | 0.93 | 0.99 | 0.94 | 7 | 296 | 6 |
-| solmate v7 | SOLIDITY | 23 | 195 | 496 | 0.98 | 1.00 | 0.92 | 0 | 85 | 3 |
-| uniswap-v2-core v1.0.1 | SOLIDITY | 12 | 132 | 136 | 0.93 | 0.93 | 0.94 | 0 | 35 | 3 |
-| damn-vulnerable-defi v4.1.0 | SOLIDITY | 53 | 711 | 681 | 0.73 | 0.73 | 0.88 | 0 | 229 | 4 |
-| railsgoat main | RUBYSRC | 97 | 390 | 814 | 0.11 | 0.70 | 0.55 | 0 | 68 | 6 |
-| pygoat v3.0.0 | PYTHONSRC | 114 | 854 | 2605 | 0.12 | 0.85 | 0.63 | 3 | 194 | 4 |
-| fastapi-template 0.12.0 | PYTHONSRC | 28 | 165 | 497 | 0.04 | 0.98 | 0.77 | 0 | 23 | 2 |
-| webgoat v2023.8 | JAVASRC | 257 | 1363 | 4584 | 0.43 | 0.79 | 0.98 | 54 | 180 | 19 |
-| nodegoat v1.4 | JSSRC | 19 | 117 | 261 | 0.08 | 0.66 | 0.47 | 18 | 20 | 3 |
-| webgoat.net master | CSHARPSRC | 85 | 403 | 2068 | 0.15 | 0.67 | 0.89 | 28 | 90 | 9 |
-| rustlings v6.5.0 | RUST | 24 | 332 | 2016 | 0.20 | 0.98 | 0.98 | 0 | 0 | 9 |
-| axum-examples axum-v0.8.9 | RUST | 60 | 545 | 8857 | 0.03 | 0.99 | 0.99 | 0 | 100 | 21 |
-| actix-examples main | RUST | 16 | 84 | 603 | 0.05 | 0.99 | 1.00 | 0 | 17 | 22 |
-| dvwa 2.5 | PHP | 162 | 343 | 3310 | 0.20 | 0.97 | 0.69 | 0 | 90 | 6 |
-| laravel-skeleton v13.11.0 | PHP | 25 | 58 | 447 | 0.01 | 1.00 | 0.98 | 0 | 1 | 4 |
+| project | language | files | methods | calls | call resolution | named | type recovery | linked by name | entry points | sources | sinks | sec |
+| ------- | -------- | ----: | ------: | ----: | --------------: | ----: | ------------: | -------------: | -----------: | ------: | ----: | --: |
+| openzeppelin-contracts v5.1.0 | SOLIDITY | 152 | 1634 | 3708 | 0.94 | 0.99 | 0.94 | 8 | 296 | 47 | 108 | 5 |
+| solmate v7 | SOLIDITY | 23 | 195 | 484 | 1.00 | 1.00 | 0.92 | 0 | 85 | 81 | 39 | 3 |
+| uniswap-v2-core v1.0.1 | SOLIDITY | 12 | 132 | 136 | 0.99 | 0.99 | 0.94 | 9 | 35 | 16 | 3 | 2 |
+| damn-vulnerable-defi v4.1.0 | SOLIDITY | 53 | 711 | 675 | 0.74 | 0.75 | 0.88 | 14 | 229 | 169 | 147 | 4 |
+| railsgoat main | RUBYSRC | 97 | 390 | 814 | 0.11 | 0.70 | 0.55 | 0 | 68 | 106 | 133 | 7 |
+| pygoat v3.0.0 | PYTHONSRC | 114 | 854 | 2605 | 0.12 | 0.85 | 0.63 | 3 | 194 | 175 | 106 | 3 |
+| fastapi-template 0.12.0 | PYTHONSRC | 28 | 165 | 497 | 0.04 | 0.98 | 0.77 | 0 | 23 | 0 | 23 | 3 |
+| webgoat v2023.8 | JAVASRC | 257 | 1363 | 4215 | 0.44 | 0.78 | 0.98 | 54 | 180 | 234 | 134 | 20 |
+| nodegoat v1.4 | JSSRC | 19 | 117 | 261 | 0.08 | 0.66 | 0.47 | 18 | 20 | 28 | 46 | 3 |
+| webgoat.net master | CSHARPSRC | 85 | 403 | 1776 | 0.18 | 0.62 | 0.89 | 28 | 90 | 19 | 171 | 10 |
+| rustlings v6.5.0 | RUST | 24 | 332 | 1833 | 0.19 | 0.99 | 0.98 | 0 | 0 | 0 | 85 | 8 |
+| axum-examples axum-v0.8.9 | RUST | 60 | 545 | 7239 | 0.02 | 0.99 | 0.99 | 0 | 100 | 78 | 13 | 19 |
+| actix-examples main | RUST | 16 | 84 | 547 | 0.04 | 0.99 | 1.00 | 0 | 17 | 0 | 9 | 20 |
+| dvwa 2.5 | PHP | 162 | 343 | 3310 | 0.20 | 0.97 | 0.69 | 4 | 90 | 291 | 466 | 5 |
+| laravel-skeleton v13.11.0 | PHP | 25 | 58 | 447 | 0.01 | 1.00 | 0.98 | 0 | 1 | 0 | 4 | 3 |
 
 Reading: `named` is the share of calls whose callee is known by full name (library stubs included);
 `call resolution` counts callees with a body (by full name or by a CALL edge) or a known built-in.
