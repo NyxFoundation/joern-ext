@@ -318,3 +318,74 @@ class PhpRustModelTests extends AnyWordSpec with Matchers {
     }
   }
 }
+
+class KotlinModelTests extends AnyWordSpec with Matchers {
+
+  private def entryPoints(cpg: Cpg): List[(String, String)] = {
+    new io.joern.joernext.FrameworkModels().run(new LayerCreatorContext(cpg))
+    cpg.tag
+      .nameExact(FrameworkModels.TagEntryPoint)
+      .l
+      .flatMap { tag =>
+        cpg.method.where(_.tag.nameExact(tag.name).valueExact(tag.value)).name.l.map(_ -> tag.value)
+      }
+      .distinct
+      .sorted
+  }
+
+  "the Kotlin models (needs JOERN_HOME)" should {
+    "tag Ktor routes with their nested path, and Spring controllers on Kotlin" in {
+      val ran = FrontendFixtures.viaJoernParse(
+        "KOTLIN",
+        Map("Main.kt" -> """import io.ktor.server.application.*
+            |import io.ktor.server.routing.*
+            |import org.springframework.web.bind.annotation.*
+            |
+            |fun Application.module() {
+            |    routing {
+            |        get("/users") { call.respondText("users") }
+            |        route("/api") {
+            |            post("/items") { call.respondText("items") }
+            |        }
+            |    }
+            |}
+            |
+            |@RestController
+            |class UserController {
+            |    @GetMapping("/spring/{id}")
+            |    fun get(@PathVariable id: String): String { return id }
+            |    private fun helper() {}
+            |}
+            |""".stripMargin)
+      ) { cpg =>
+        FrameworkModels.applicable(cpg).map(_.name).sorted shouldBe List("java-web", "ktor")
+        val tagged = entryPoints(cpg)
+        tagged.map(_._2) should contain allOf ("ktor:GET /users", "ktor:POST /api/items", "spring:GET /spring/{id}")
+        tagged.map(_._1) should not contain "helper"
+      }
+      if (ran.isEmpty) info("skipped: JOERN_HOME not set")
+    }
+
+    "tag Ktor request accessors as sources and the response side as a sink" in {
+      val ran = FrontendFixtures.viaJoernParse(
+        "KOTLIN",
+        Map("Api.kt" -> """import io.ktor.server.application.*
+            |import io.ktor.server.routing.*
+            |fun Application.module() {
+            |    routing {
+            |        post("/echo") {
+            |            val body = call.receiveText()
+            |            call.respondText(body)
+            |        }
+            |    }
+            |}
+            |""".stripMargin)
+      ) { cpg =>
+        new io.joern.joernext.FrameworkModels().run(new LayerCreatorContext(cpg))
+        cpg.tag.nameExact(SourcesAndSinks.SourceTag).value.l.distinct shouldBe List("java:request:ktor")
+        cpg.tag.nameExact(SourcesAndSinks.SinkTag).value.l.distinct shouldBe List("java:xss:ktor")
+      }
+      if (ran.isEmpty) info("skipped: JOERN_HOME not set")
+    }
+  }
+}

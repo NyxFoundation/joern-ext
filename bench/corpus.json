@@ -110,6 +110,13 @@
       "url": "https://github.com/actix/examples",
       "ref": "main",
       "subdir": "basics"
+    },
+    {
+      "name": "ktor-samples",
+      "language": "KOTLIN",
+      "url": "https://github.com/ktorio/ktor-samples",
+      "ref": "main",
+      "subdir": "."
     }
   ]
 }

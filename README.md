@@ -93,7 +93,8 @@ quote the reason instead of a node id.
 | **Go** | `gosrc2cpg` | needs Joern dist | `net/http`, gin, echo, chi | `FormValue`, `r.Body` → `exec.Command`, SQL |
 | **C#** | `csharpsrc2cpg` | needs Joern dist | ASP.NET MVC, minimal APIs, WebForms | `Request.*`, `[FromBody]` → ADO.NET, `Process` |
 | **Rust** | `rust2cpg` | needs Joern dist | axum, actix-web, rocket | extractors → `Command`, sqlx, unsafe |
-| C/C++, Kotlin, Swift, Ghidra, ABAP | upstream | needs Joern dist | not modelled yet | not modelled yet |
+| **Kotlin** | `kotlin2cpg` | needs Joern dist | Ktor routing, Spring, JAX-RS | `call.receive*` → JDBC, Exposed, `Runtime.exec` |
+| C/C++, Swift, Ghidra, ABAP | upstream | needs Joern dist | not modelled yet | not modelled yet |
 
 "In-process" means the frontend runs inside `joern-ext` with no extra setup. The others need a Joern
 distribution, which **the Docker image already contains** — only matters if you install from a zip.
@@ -206,9 +207,10 @@ An entry point is a method an outside party can reach. The frontend only knows s
 | `aspnet` | `[HttpGet]` actions, minimal APIs, WebForms `Page_Load`/`*_Click` | `aspnet:GET {id}` |
 | `php-web` | Laravel routes, Symfony `#[Route]`, any script reading `$_GET`/`$_POST` | `laravel:GET /users/{id}` |
 | `rust-web` | `#[get("/x")]` attributes, axum `.route()`, actix `.service()` | `rust-web:GET /hello` |
+| `ktor` | `routing { get("/x") { ... } }`, with the paths of enclosing `route("/api")` groups prepended | `ktor:POST /api/items` |
 
-Models match on names and literals, not resolved types, so they work on CPGs built without
-dependencies. Kotlin (Ktor) is not modelled yet.
+Spring, JAX-RS and the servlet API are JVM-wide, so `java-web` covers Kotlin as well. Models match on
+names and literals, not resolved types, so they work on CPGs built without dependencies.
 
 ### Taint ends — `SOURCE` and `SINK`
 
@@ -216,6 +218,10 @@ Where attacker-controlled data enters, and where it must not arrive unchecked. C
 same across languages: `sql`, `command`, `code`, `file`, `deserialize`, `ssrf`, `xss`, `redirect`,
 `xxe`, `ldap`, plus `call`/`selfdestruct` for Solidity. Tag values read
 `<language>:<category>:<what>`, e.g. `php:request:superglobal`, `java:sql:jdbc`.
+
+The same layer is where a language's **data-flow semantics** come in: sanitizers stop taint, string
+and collection operations carry it, sinks end it. Four files ship today, see
+[`semantics/`](semantics/README.md).
 
 Rules live in one readable table in
 [`SourcesAndSinks.scala`](overlays/src/main/scala/io/nyxfoundation/joernext/overlays/SourcesAndSinks.scala) —
@@ -275,7 +281,7 @@ Current numbers and what they mean: [`bench/README.md`](bench/README.md).
 ```
 frontends/solidity2cpg   the Solidity frontend
 overlays                 framework models, taint rules, call linking (also a Joern plugin)
-semantics                data-flow semantics per language, in Joern's DSL
+semantics                data-flow semantics per language (Solidity, PHP, Java, Python)
 runner                   the joern-ext CLI
 bench                    corpus and measurement harness
 docker                   the image

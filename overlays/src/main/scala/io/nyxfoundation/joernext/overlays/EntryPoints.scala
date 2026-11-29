@@ -33,7 +33,8 @@ object FrameworkModels {
       GoWebModel,
       AspNetModel,
       PhpWebModel,
-      RustWebModel
+      RustWebModel,
+      KtorModel
     )
 
   def applicable(cpg: Cpg): List[FrameworkModel] = all.filter(_.appliesTo(cpg))

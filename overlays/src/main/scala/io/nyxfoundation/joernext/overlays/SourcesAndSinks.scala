@@ -354,8 +354,9 @@ object SourcesAndSinks {
     )
   )
 
+  // Spring, JAX-RS, the servlet API and the JDK sinks are JVM-wide, so these cover Kotlin too
   val java: LanguageRules = LanguageRules(
-    Set("JAVASRC", "JAVA"),
+    Set("JAVASRC", "JAVA", "KOTLIN"),
     "java",
     sources = List(
       CallRule(
@@ -383,6 +384,18 @@ object SourcesAndSinks {
         "request",
         "spring-binding",
         r("(?s).*(RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|ModelAttribute|MatrixVariable).*")
+      ),
+      // Ktor: `call.receive<T>()`, `call.parameters["id"]`, `call.request.headers`
+      CallRule(
+        "request",
+        "ktor",
+        Set("receive", "receiveText", "receiveParameters", "receiveMultipart", "receiveStream", "receiveNullable")
+      ),
+      MemberRule(
+        "request",
+        "ktor",
+        Set("call", "call.request"),
+        Set("parameters", "queryParameters", "headers", "cookies", "request")
       )
     ),
     sinks = List(
@@ -460,7 +473,15 @@ object SourcesAndSinks {
         )
       ),
       CallRule("redirect", "sendRedirect", Set("sendRedirect", "setHeader", "addHeader")),
-      CallRule("ldap", "search", Set("search"), Some(r("(?s)(DirContext|LdapTemplate|InitialDirContext)")))
+      CallRule("ldap", "search", Set("search"), Some(r("(?s)(DirContext|LdapTemplate|InitialDirContext)"))),
+      // Kotlin: Exposed and the Ktor response side
+      CallRule(
+        "sql",
+        "exposed",
+        Set("exec", "selectAll", "select", "insert", "update", "deleteWhere"),
+        Some(r("(?s)(exposed|Transaction|Database)"))
+      ),
+      CallRule("xss", "ktor", Set("respondText", "respondBytes", "respond", "respondRedirect"))
     )
   )
 

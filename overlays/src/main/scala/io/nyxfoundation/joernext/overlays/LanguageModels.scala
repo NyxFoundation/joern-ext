@@ -224,7 +224,9 @@ object JavaWebModel extends FrameworkModel {
   private val ServletDo     = Set("doGet", "doPost", "doPut", "doDelete", "doHead", "doOptions", "service")
   private val PathPattern   = """["']([^"']*)["']""".r
 
-  override def appliesTo(cpg: Cpg): Boolean = Set("JAVASRC", "JAVA").contains(ModelSupport.language(cpg))
+  // Spring, JAX-RS and the servlet API are JVM-wide, so this covers Kotlin too
+  override def appliesTo(cpg: Cpg): Boolean =
+    Set("JAVASRC", "JAVA", "KOTLIN").contains(ModelSupport.language(cpg))
 
   override def entryPoints(cpg: Cpg): Iterator[(Method, String)] = {
     val annotated = cpg.method.filterNot(_.isExternal).l.flatMap { method =>
