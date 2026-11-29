@@ -23,7 +23,13 @@ object Stats {
       call.methodFullName.contains(Defines.UnresolvedSignature) ||
       call.methodFullName == Defines.DynamicCallUnknownFullName
     }
-    val callsWithCallee  = nonOperatorCalls.count(call => cpg.method.fullNameExact(call.methodFullName).nonEmpty)
+    // built-ins and Yul instructions are known by name even though they have no body
+    val builtinCalls =
+      nonOperatorCalls.count(c => c.methodFullName.startsWith("<builtin>") || c.methodFullName.startsWith("<yul>"))
+    // callee is a method with a body in the CPG; stubs created for unresolved names do not count
+    val callsWithCallee = nonOperatorCalls.count { call =>
+      cpg.method.fullNameExact(call.methodFullName).filterNot(_.isExternal).nonEmpty
+    }
     val typedIdentifiers = cpg.identifier.l
     val anyTyped         = typedIdentifiers.count(_.typeFullName == Defines.Any)
     val entryPoints      = cpg.tag.nameExact(FrameworkModels.TagEntryPoint).l
@@ -43,8 +49,9 @@ object Stats {
       "callsNonOperator"           -> nonOperatorCalls.size,
       "callsUnresolved"            -> unresolved,
       "callsNonOperatorUnresolved" -> unresolvedNonOperator,
+      "callsBuiltin"               -> builtinCalls,
       "callsNonOperatorWithCallee" -> callsWithCallee,
-      "callResolutionRatio"        -> ratio(callsWithCallee, nonOperatorCalls.size),
+      "callResolutionRatio"        -> ratio(callsWithCallee + builtinCalls, nonOperatorCalls.size),
       "identifiers"                -> typedIdentifiers.size,
       "identifiersTypedAny"        -> anyTyped,
       "typeRecoveryRatio"          -> ratio(typedIdentifiers.size - anyTyped, typedIdentifiers.size),
