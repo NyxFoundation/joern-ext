@@ -246,7 +246,7 @@ object SourcesAndSinks {
         Some(r("(?s)^(Marshal|YAML|Psych|Oj|JSON)\\."))
       ),
       CallRule("redirect", "redirect_to", Set("redirect_to")),
-      CallRule("xss", "render", Set("raw", "html_safe", "render"))
+      CallRule("xss", "render", Set("raw", "html_safe", "render_to_string"), Some(r("(?s)(inline|html_safe|raw)")))
     )
   )
 
