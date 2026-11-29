@@ -28,7 +28,7 @@ Requires JDK 21 and sbt (the build itself fetches sbt 1.11.7).
 sbt test                 # all modules; downloads solidityastgen from joern-astgen releases
 sbt runner/stage         # runner/target/universal/stage/bin/joern-ext
 sbt solidity2cpg/stage   # the frontend on its own (frontends/solidity2cpg/target/universal/stage)
-sbt overlays/pluginZip   # overlays/target/joernext-joern-ext-overlays-<version>.zip for `joern --add-plugin`
+sbt overlays/pluginZip   # overlays/target/joernext-frameworkmodels-<version>.zip for `joern --add-plugin`
 ```
 
 The `solidityastgen` binary is downloaded at build time from the release pinned in

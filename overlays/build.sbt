@@ -14,10 +14,11 @@ libraryDependencies ++= Seq(
 /** Package this module as a Joern plugin: a zip of jars that `joern --add-plugin` installs into a stock Joern
   * distribution. Everything Joern already ships is left out.
   */
-lazy val pluginZip = taskKey[File]("Create the Joern plugin zip (joernext-<name>-<version>.zip)")
+lazy val pluginZip = taskKey[File]("Create the Joern plugin zip (joernext-frameworkmodels-<version>.zip)")
 pluginZip := {
   val jar     = (Compile / packageBin).value
-  val outFile = target.value / s"joernext-${name.value}-${version.value}.zip"
+  // PluginManager derives the plugin name from `joernext-<name>-...`, so the name must not contain a hyphen
+  val outFile = target.value / s"joernext-frameworkmodels-${version.value}.zip"
   IO.zip(Seq(jar -> s"lib/${jar.getName}"), outFile, None)
   streams.value.log.info(s"created plugin: $outFile")
   outFile
