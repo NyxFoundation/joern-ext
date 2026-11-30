@@ -2,6 +2,7 @@
 
 - **Component**: new frontend, `solidity2cpg`
 - **Status**: implemented and in use here; this is the case for upstreaming it.
+- **Filed**: [joernio/joern#6598](https://github.com/joernio/joern/issues/6598)
 
 ## Why
 

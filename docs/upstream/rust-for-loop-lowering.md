@@ -3,6 +3,7 @@
 - **Component**: `rust2cpg`
 - **Affects**: Joern 4.0.695
 - **Severity**: call-resolution loss proportional to how many loops a crate has, and a break in any
+- **Filed**: [joernio/joern#6596](https://github.com/joernio/joern/issues/6596)
   data-flow query that follows a value into a loop body.
 
 ## What happens

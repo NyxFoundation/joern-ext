@@ -3,6 +3,7 @@
 - **Component**: `rubysrc2cpg`
 - **Affects**: Joern 4.0.695
 - **Severity**: most calls in a Rails migration, form or route file are unresolved, and the class
+- **Filed**: [joernio/joern#6597](https://github.com/joernio/joern/issues/6597)
   hierarchy that would identify a model or a controller is absent.
 
 Two separate gaps, found together on `railsgoat` (f5951f1).

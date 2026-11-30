@@ -3,6 +3,7 @@
 - **Component**: `dataflowengineoss` — `FullNameSemanticsParser`
 - **Affects**: Joern 4.0.695 (and every earlier version with this grammar)
 - **Severity**: silent wrong result. No warning, no error; a sanitizer simply stops working.
+- **Filed**: [joernio/joern#6594](https://github.com/joernio/joern/issues/6594)
 
 ## What happens
 

@@ -3,6 +3,7 @@
 - **Component**: `joern-cli` — `JoernParse.applyDefaultOverlays`
 - **Affects**: Joern 4.0.695
 - **Severity**: `joern-parse` cannot be used with any frontend argument on languages whose
+- **Filed**: [joernio/joern#6595](https://github.com/joernio/joern/issues/6595)
   post-processing layer parses a config, PHP among them.
 
 ## What happens
