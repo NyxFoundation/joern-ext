@@ -89,6 +89,36 @@ class InProcessLanguageTests extends AnyWordSpec with Matchers {
         cpg.call.nameExact("write").where(_.tag.nameExact("SINK")).size should be >= 1
       }
     }
+
+    // vapor/api-template reported no entry points at all until `router` was accepted alongside `app`. It also uses
+    // the `use:` form, where the handler is a method reference rather than a closure.
+    "recognise the older router spelling and the use: form" in {
+      build(
+        "SWIFTSRC",
+        Map("routes.swift" -> """import Vapor
+            |
+            |final class TodoController {
+            |    func create(_ req: Request) throws -> String {
+            |        return req.query["title"] ?? ""
+            |    }
+            |}
+            |
+            |func routes(_ router: Router) throws {
+            |    let todoController = TodoController()
+            |    router.get("hello") { req in
+            |        return req.query["q"] ?? ""
+            |    }
+            |    router.post("todos", use: todoController.create)
+            |}
+            |""".stripMargin)
+      ) { cpg =>
+        val reasons = cpg.method.where(_.tag.nameExact("ENTRY_POINT")).tag.nameExact("ENTRY_POINT").value.l
+        withClue(s"entry points: $reasons ") {
+          reasons should contain("vapor:GET /hello")
+          reasons should contain("vapor:POST /todos")
+        }
+      }
+    }
   }
 
   "PHP, with no Joern distribution" should {

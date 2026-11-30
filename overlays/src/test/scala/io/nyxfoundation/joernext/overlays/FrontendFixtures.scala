@@ -49,13 +49,6 @@ object FrontendFixtures {
     Using.resource(finish(cpg, Some(new pysrc2cpg.PythonPostProcessing(XTypeRecoveryConfig()))))(body)
   }
 
-  def swiftCpg(files: Map[String, String])(body: Cpg => Unit): Unit = withProject(files) { dir =>
-    val cpg = new io.joern.swiftsrc2cpg.SwiftSrc2Cpg()
-      .createCpg(io.joern.swiftsrc2cpg.Config().withInputPath(dir.toString))
-      .get
-    Using.resource(finish(cpg, None))(body)
-  }
-
   def cCpg(files: Map[String, String])(body: Cpg => Unit): Unit = withProject(files) { dir =>
     val cpg = new io.joern.c2cpg.C2Cpg().createCpg(io.joern.c2cpg.Config().withInputPath(dir.toString)).get
     Using.resource(finish(cpg, None))(body)

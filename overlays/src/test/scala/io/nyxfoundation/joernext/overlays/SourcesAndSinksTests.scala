@@ -12,41 +12,6 @@ class SourcesAndSinksTests extends AnyWordSpec with Matchers {
 
   private def values(cpg: Cpg, name: String): List[String] = cpg.tag.nameExact(name).value.l.distinct.sorted
 
-  "the Vapor route model" should {
-    // vapor/api-template reported no entry points at all until `router` was accepted alongside `app`, and it also
-    // uses the `use:` form where the handler is a method reference rather than a closure.
-    "recognise both the closure form and the use: form, on either receiver" in {
-      FrontendFixtures.swiftCpg(Map("routes.swift" -> """import Vapor
-            |
-            |final class TodoController {
-            |    func create(_ req: Request) throws -> String {
-            |        return req.query["title"] ?? ""
-            |    }
-            |}
-            |
-            |func routes(_ router: Router) throws {
-            |    let todoController = TodoController()
-            |    router.get("hello") { req in
-            |        return req.query["q"] ?? ""
-            |    }
-            |    router.post("todos", use: todoController.create)
-            |}
-            |""".stripMargin)) { cpg =>
-        run(cpg)
-        val reasons = cpg.method
-          .where(_.tag.nameExact(FrameworkModels.TagEntryPoint))
-          .tag
-          .nameExact(FrameworkModels.TagEntryPoint)
-          .value
-          .l
-        withClue(s"entry points: $reasons ") {
-          reasons should contain("vapor:GET /hello")
-          reasons should contain("vapor:POST /todos")
-        }
-      }
-    }
-  }
-
   "C sources and sinks" should {
     "tag argv, the input calls, and the memory-safety and command sinks" in {
       FrontendFixtures.cCpg(Map("main.c" -> """#include <stdlib.h>
