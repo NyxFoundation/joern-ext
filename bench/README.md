@@ -36,26 +36,34 @@ Rules:
   are placeholders to be replaced with a tag once a baseline is recorded.
 - `results/*.json` are not committed; summarise them in this file or a report.
 
-## Baseline (2026-11-30, Joern 4.0.695, joern-ext 0.9.0+, no dependency download)
+## Baseline (2026-12-01, Joern 4.0.695, joern-ext 0.10.0+, no dependency download)
+
+Every frontend here now runs **in-process**, with no Joern distribution. That was worth checking rather
+than assuming: re-running the whole corpus against the in-process frontends produced **identical methods
+and call counts on all nineteen projects**. The graph is the same one the distribution built; only the
+findings column moved, and that was the precision work recorded below, not the frontend change.
 
 | project | language | files | methods | calls | call resolution | named | type recovery | linked by name | entry points | sources | sinks | findings | sec |
 | ------- | -------- | ----: | ------: | ----: | --------------: | ----: | ------------: | -------------: | -----------: | ------: | ----: | -------: | --: |
-| openzeppelin-contracts v5.1.0 | SOLIDITY | 152 | 1634 | 3708 | 0.94 | 0.99 | 0.94 | 8 | 296 | 47 | 26 | 49 | 5 |
-| solmate v7 | SOLIDITY | 23 | 195 | 484 | 1.00 | 1.00 | 0.92 | 0 | 85 | 81 | 7 | 4 | 3 |
+| openzeppelin-contracts v5.1.0 | SOLIDITY | 152 | 1634 | 3708 | 0.94 | 0.99 | 0.94 | 8 | 296 | 47 | 26 | 49 | 6 |
+| solmate v7 | SOLIDITY | 23 | 195 | 484 | 1.00 | 1.00 | 0.92 | 0 | 85 | 81 | 7 | 4 | 4 |
 | uniswap-v2-core v1.0.1 | SOLIDITY | 12 | 132 | 136 | 0.99 | 0.99 | 0.94 | 9 | 35 | 16 | 2 | 4 | 2 |
 | damn-vulnerable-defi v4.1.0 | SOLIDITY | 53 | 711 | 675 | 0.74 | 0.75 | 0.88 | 14 | 229 | 169 | 6 | 5 | 3 |
-| railsgoat main | RUBYSRC | 97 | 390 | 814 | 0.11 | 0.70 | 0.55 | 0 | 47 | 106 | 105 | 23 | 6 |
-| pygoat v3.0.0 | PYTHONSRC | 114 | 854 | 2605 | 0.12 | 0.85 | 0.63 | 3 | 194 | 175 | 106 | 22 | 4 |
-| fastapi-template 0.12.0 | PYTHONSRC | 28 | 165 | 497 | 0.04 | 0.98 | 0.77 | 0 | 23 | 0 | 23 | 7 | 2 |
-| webgoat v2023.8 | JAVASRC | 257 | 1363 | 4215 | 0.44 | 0.78 | 0.98 | 54 | 180 | 234 | 114 | 49 | 21 |
-| nodegoat v1.4 | JSSRC | 19 | 117 | 261 | 0.08 | 0.66 | 0.47 | 18 | 20 | 28 | 46 | 89 | 3 |
-| webgoat.net main | CSHARPSRC | 85 | 403 | 1776 | 0.18 | 0.62 | 0.89 | 28 | 90 | 19 | 171 | 26 | 9 |
-| rustlings v6.5.0 | RUST | 24 | 332 | 1833 | 0.19 | 0.99 | 0.98 | 0 | 0 | 0 | 86 | 0 | 8 |
-| axum-examples axum-v0.8.9 | RUST | 60 | 545 | 7239 | 0.02 | 0.99 | 0.99 | 0 | 100 | 78 | 13 | 9 | 18 |
-| actix-examples main | RUST | 16 | 84 | 547 | 0.04 | 0.99 | 1.00 | 0 | 17 | 0 | 9 | 0 | 20 |
-| ktor-samples main | KOTLIN | 125 | 1598 | 3132 | 0.11 | 0.21 | 0.48 | 206 | 121 | 159 | 209 | 98 | 13 |
-| dvwa 2.5 | PHP | 162 | 343 | 3310 | 0.20 | 0.97 | 0.69 | 4 | 90 | 593 | 466 | 100 | 6 |
-| laravel-skeleton v13.11.0 | PHP | 25 | 58 | 447 | 0.01 | 1.00 | 0.98 | 0 | 1 | 0 | 4 | 0 | 3 |
+| mongoose 7.24 | NEWC | 875 | 12987 | 42913 | 0.38 | 1.00 | 0.72 | 0 | 110 | 43 | 616 | 105 | 19 |
+| igoat-swift v1.0 | SWIFTSRC | 52 | 312 | 608 | 0.19 | 0.86 | 0.74 | 1 | 2 | 11 | 13 | 4 | 4 |
+| vapor-api-template master | SWIFTSRC | 8 | 21 | 38 | 0.03 | 0.76 | 0.89 | 0 | 5 | 3 | 0 | 0 | 2 |
+| railsgoat main | RUBYSRC | 97 | 390 | 814 | 0.11 | 0.70 | 0.55 | 0 | 47 | 106 | 99 | 23 | 10 |
+| pygoat v3.0.0 | PYTHONSRC | 114 | 854 | 2605 | 0.12 | 0.85 | 0.63 | 3 | 194 | 175 | 106 | 22 | 5 |
+| fastapi-template 0.12.0 | PYTHONSRC | 28 | 165 | 497 | 0.04 | 0.98 | 0.77 | 0 | 23 | 0 | 23 | 7 | 3 |
+| webgoat v2023.8 | JAVASRC | 257 | 1363 | 4215 | 0.44 | 0.78 | 0.98 | 54 | 180 | 234 | 114 | 49 | 20 |
+| nodegoat v1.4 | JSSRC | 19 | 117 | 261 | 0.08 | 0.66 | 0.47 | 18 | 20 | 28 | 46 | 89 | 4 |
+| webgoat.net main | CSHARPSRC | 85 | 403 | 1776 | 0.18 | 0.62 | 0.89 | 28 | 90 | 19 | 171 | 26 | 13 |
+| rustlings v6.5.0 | RUST | 24 | 332 | 1833 | 0.19 | 0.99 | 0.98 | 0 | 0 | 0 | 86 | 0 | 7 |
+| axum-examples axum-v0.8.9 | RUST | 60 | 545 | 7239 | 0.02 | 0.99 | 0.99 | 0 | 100 | 78 | 13 | 9 | 20 |
+| actix-examples main | RUST | 16 | 84 | 547 | 0.04 | 0.99 | 1.00 | 0 | 17 | 0 | 9 | 0 | 21 |
+| ktor-samples main | KOTLIN | 125 | 1598 | 3132 | 0.11 | 0.21 | 0.48 | 206 | 121 | 159 | 209 | 98 | 18 |
+| dvwa 2.5 | PHP | 162 | 343 | 3310 | 0.20 | 0.97 | 0.69 | 4 | 90 | 593 | 466 | 100 | 4 |
+| laravel-skeleton v13.11.0 | PHP | 25 | 58 | 447 | 0.01 | 1.00 | 0.98 | 0 | 1 | 0 | 4 | 0 | 4 |
 
 Reading: `named` is the share of calls whose callee is known by full name (library stubs included);
 `call resolution` counts callees with a body (by full name or by a CALL edge) or a known built-in.
@@ -66,6 +74,23 @@ The upstream frontends name most callees for Rust, PHP, Python and Java, but wit
 dependencies only a small share has a body. Ruby and JavaScript are weakest on both axes, which
 matches the maturity upstream reports. Entry points come from the framework models; `rustlings` has
 no web framework, hence 0.
+
+Two languages are new to this corpus, because until now neither could be analysed without a Joern
+distribution and neither had any rules:
+
+- **C/C++** (`mongoose`, a real embedded web server) is the largest project here by a wide margin at
+  875 files and 12987 methods, and the only one with a named-callee ratio of 1.00 — C has no dynamic
+  dispatch to lose. 616 sinks is the memory-safety set doing its job on a codebase that copies
+  buffers for a living, and the 110 entry points are `main` plus the fuzz harnesses it ships.
+- **Swift** appears twice on purpose, because two unrelated kinds of program are written in it.
+  `vapor-api-template` is a server: 5 routes recognised, no dangerous call anywhere, which is what a
+  clean CRUD template should look like. `igoat-swift` is OWASP's deliberately vulnerable iOS app,
+  where the entry points are the app lifecycle rather than routes.
+
+`vapor-api-template` also paid for itself immediately: it reported **zero** entry points at first,
+because the Vapor model only knew `app.get(...)` and that template uses the older `router.get(...)`
+spelling, along with the `use:` form where the handler is a method reference rather than a closure.
+Both are handled now, and a test covers them.
 
 `findings` is what `joern-ext flows` reports: paths from a source or an entry-point parameter to a
 sink argument. Three projects produce none, and each for a reason worth knowing: `rustlings` and

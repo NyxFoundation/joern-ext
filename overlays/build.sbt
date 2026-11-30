@@ -11,6 +11,7 @@ libraryDependencies ++= Seq(
   "io.joern"      %% "rubysrc2cpg"       % Versions.joern     % Test,
   // c2cpg is pure JVM (Eclipse CDT), so a C fixture needs no native astgen
   "io.joern"      %% "c2cpg"             % Versions.joern     % Test,
+  "io.joern"      %% "swiftsrc2cpg"      % Versions.joern     % Test,
   "io.joern"      %% "joern-cli"         % Versions.joern     % Test,
   "io.joern"      %% "semanticcpg"       % Versions.joern     % Test classifier "tests",
   "io.joern"      %% "dataflowengineoss" % Versions.joern     % Test classifier "tests",

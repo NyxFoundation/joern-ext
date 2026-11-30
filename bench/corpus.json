@@ -117,6 +117,27 @@
       "url": "https://github.com/ktorio/ktor-samples",
       "ref": "main",
       "subdir": "."
+    },
+    {
+      "name": "mongoose",
+      "language": "NEWC",
+      "url": "https://github.com/cesanta/mongoose",
+      "ref": "7.24",
+      "subdir": "."
+    },
+    {
+      "name": "igoat-swift",
+      "language": "SWIFTSRC",
+      "url": "https://github.com/OWASP/iGoat-Swift",
+      "ref": "v1.0",
+      "subdir": "iGoat-Swift"
+    },
+    {
+      "name": "vapor-api-template",
+      "language": "SWIFTSRC",
+      "url": "https://github.com/vapor/api-template",
+      "ref": "master",
+      "subdir": "Sources"
     }
   ]
 }

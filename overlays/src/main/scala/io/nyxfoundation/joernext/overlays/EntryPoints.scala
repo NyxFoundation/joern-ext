@@ -62,6 +62,8 @@ object SwiftModel extends FrameworkModel {
 
   private val vaporVerbs = Set("get", "post", "put", "patch", "delete", "on")
 
+  private val VaporRouteReceivers = Set("app", "routes", "router", "api", "group", "protected")
+
   def appliesTo(cpg: Cpg): Boolean = Set("SWIFTSRC", "SWIFT").contains(ModelSupport.language(cpg))
 
   def entryPoints(cpg: Cpg): Iterator[(Method, String)] = {
@@ -70,8 +72,11 @@ object SwiftModel extends FrameworkModel {
     val routes = cpg.call
       .filter(c => vaporVerbs.contains(c.name))
       .filter { c =>
+        // `app.get(...)` in current Vapor, `router.get(...)` in older versions, and the result of `grouped(...)`
+        // in both. Found by running this against vapor/api-template, which uses the `router` spelling and reported
+        // no entry points at all until it was added.
         val receiver = ModelSupport.receiverCode(c)
-        receiver == "app" || receiver == "routes" || receiver.endsWith(".routes")
+        VaporRouteReceivers.contains(receiver) || receiver.endsWith(".routes") || receiver.contains("grouped(")
       }
       .flatMap { call =>
         val path = call.argument.isLiteral.code.l.map(_.replaceAll("\"", "")).mkString("/")
