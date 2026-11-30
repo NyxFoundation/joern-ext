@@ -60,6 +60,37 @@ class InProcessLanguageTests extends AnyWordSpec with Matchers {
     }
   }
 
+  "Swift, with no Joern distribution" should {
+    "recognise both a Vapor route and an app deep link, and the sinks they reach" in {
+      build(
+        "SWIFTSRC",
+        Map("App.swift" -> """import Foundation
+            |import Vapor
+            |
+            |func routes(_ app: Application) throws {
+            |    app.get("search") { req -> String in
+            |        let term = req.query["q"] ?? ""
+            |        return String(format: term)
+            |    }
+            |}
+            |
+            |func application(_ app: UIApplication, openURL url: URL) -> Bool {
+            |    let name = url.absoluteString
+            |    try? name.write(toFile: "/tmp/x", atomically: true, encoding: .utf8)
+            |    return true
+            |}
+            |""".stripMargin)
+      ) { cpg =>
+        val reasons = cpg.method.where(_.tag.nameExact("ENTRY_POINT")).tag.nameExact("ENTRY_POINT").value.l
+        withClue(s"entry points: $reasons ") {
+          reasons should contain("vapor:GET /search")
+          reasons should contain("swift:app:lifecycle")
+        }
+        cpg.call.nameExact("write").where(_.tag.nameExact("SINK")).size should be >= 1
+      }
+    }
+  }
+
   "PHP, with no Joern distribution" should {
     // The one in-process language with an external requirement: php2cpg runs the bundled PHP-Parser phar through a
     // system `php`. Skipped where there is none, which is also exactly what the runner refuses to guess about.

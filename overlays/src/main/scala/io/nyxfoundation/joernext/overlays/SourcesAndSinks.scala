@@ -848,6 +848,48 @@ object SourcesAndSinks {
     )
   )
 
+  /** Swift, as swiftsrc2cpg names it. Two very different programs are written in this language, and the rules cover
+    * both: a server built on Vapor, where the input is an HTTP request, and an app, where it arrives through a URL the
+    * system hands over, a deep link, or data read off disk or the network.
+    */
+  val swift: LanguageRules = LanguageRules(
+    Set("SWIFTSRC", "SWIFT"),
+    "swift",
+    sources = List(
+      // Vapor: `req.query`, `req.content`, `req.parameters`, `req.headers`, `req.body`
+      MemberRule(
+        "request",
+        "vapor",
+        Set("req", "request"),
+        Set("query", "content", "parameters", "headers", "body", "url", "cookies")
+      ),
+      CallRule("request", "vapor-decode", Set("decode", "get"), Some(r("(?s)(req|request)\\.(content|query)"))),
+      // app side: a URL handed to the app, and anything read from outside the process
+      CallRule("input", "url", Set("URLComponents", "queryItems", "absoluteString", "pathComponents")),
+      CallRule("input", "io", Set("contentsOf", "contentsOfFile", "dataTaskWithURL", "data")),
+      MemberRule("input", "user-defaults", Set("UserDefaults", "defaults"), Set("standard", "string", "object"))
+    ),
+    sinks = List(
+      CallRule("sql", "query", Set("raw", "sql", "query", "execute"), Some(r("(?s)(SQL|Database|db|conn)"))),
+      CallRule("command", "process", Set("launch", "run", "launchedProcess"), Some(r("(?s)Process"))),
+      CallRule("code", "eval", Set("NSExpression", "expressionWithFormat", "evaluateJavaScript")),
+      CallRule(
+        "file",
+        "filesystem",
+        Set("write", "removeItem", "contentsOfFile", "createFile", "copyItem", "moveItem")
+      ),
+      CallRule("ssrf", "url-request", Set("URLRequest", "dataTask", "downloadTask", "uploadTask")),
+      CallRule("xss", "webview", Set("loadHTMLString", "evaluateJavaScript", "load")),
+      // a format string built from input is the Swift spelling of the same old bug
+      CallRule("format", "format-string", Set("String", "NSString"), Some(r("(?s)format:"))),
+      CallRule(
+        "deserialize",
+        "unarchive",
+        Set("unarchiveObject", "unarchiveTopLevelObjectWithData", "NSKeyedUnarchiver")
+      )
+    )
+  )
+
   val solidity: LanguageRules = LanguageRules(
     Set("SOLIDITY"),
     "solidity",
@@ -885,7 +927,8 @@ object SourcesAndSinks {
     )
   )
 
-  val all: List[LanguageRules] = List(php, python, ruby, javascript, java, csharp, go, rust, c, solidity)
+  val all: List[LanguageRules] =
+    List(php, python, ruby, javascript, java, csharp, go, rust, c, swift, solidity)
 
   def rulesFor(cpg: Cpg): Option[LanguageRules] = {
     val language = ModelSupport.language(cpg)

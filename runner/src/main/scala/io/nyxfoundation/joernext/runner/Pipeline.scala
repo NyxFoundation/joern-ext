@@ -12,6 +12,7 @@ import io.joern.jssrc2cpg.JsSrc2Cpg
 import io.joern.csharpsrc2cpg.CSharpSrc2Cpg
 import io.joern.rust2cpg.Rust2Cpg
 import io.joern.php2cpg.Php2Cpg
+import io.joern.swiftsrc2cpg.SwiftSrc2Cpg
 import io.joern.javasrc2cpg.{Config as JavaConfig, JavaSrc2Cpg}
 import io.joern.jimple2cpg.Jimple2Cpg
 import io.joern.kotlin2cpg.Kotlin2Cpg
@@ -166,7 +167,8 @@ object Pipeline {
     "JSSRC"          -> (() => new JsSrc2Cpg()),
     "CSHARPSRC"      -> (() => new CSharpSrc2Cpg()),
     "RUST"           -> (() => new Rust2Cpg()),
-    "PHP"            -> (() => new Php2Cpg())
+    "PHP"            -> (() => new Php2Cpg()),
+    "SWIFTSRC"       -> (() => new SwiftSrc2Cpg())
   )
 
   /** The frontend-specific post-processing (type recovery, import resolution, ...) that `joern-parse` applies. */

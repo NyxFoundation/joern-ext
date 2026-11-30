@@ -19,6 +19,7 @@ libraryDependencies ++= Seq(
   "io.joern"         %% "csharpsrc2cpg" % Versions.joern,
   "io.joern"         %% "rust2cpg"      % Versions.joern,
   "io.joern"         %% "php2cpg"       % Versions.joern,
+  "io.joern"         %% "swiftsrc2cpg"  % Versions.joern,
   "com.github.scopt" %% "scopt"     % Versions.scopt,
   "org.scalatest"    %% "scalatest" % Versions.scalatest % Test
 )
@@ -42,31 +43,39 @@ Universal / topLevelDirectory := None
 //
 // swiftsrc2cpg is deliberately absent. Its SwiftAstGen is 183 MB, which is more than this whole distribution, for
 // the language least asked for here. Swift still works through a Joern distribution.
-lazy val astGenTargets = settingKey[Seq[(String, String, String, String)]](
-  "frontend jar prefix, application.conf key, astgen-monorepo tag prefix, released binary name"
-)
+lazy val astGenTargets = settingKey[Seq[AstGenTarget]]("the native AST generators to bundle")
 astGenTargets := Seq(
-  ("gosrc2cpg_3-", "gosrc2cpg.goastgen_version", "go-astgen", "goastgen"),
-  ("jssrc2cpg_3-", "jssrc2cpg.astgen_version", "javascript-astgen", "astgen"),
-  ("csharpsrc2cpg_3-", "csharpsrc2cpg.dotnetastgen_version", "dotnet-astgen", "dotnetastgen"),
-  ("rust2cpg_3-", "rust2cpg.rust_ast_gen_version", "rust-astgen", "rust_ast_gen")
+  AstGenTarget("gosrc2cpg_3-", "gosrc2cpg.goastgen_version", "go-astgen", "goastgen"),
+  AstGenTarget("jssrc2cpg_3-", "jssrc2cpg.astgen_version", "javascript-astgen", "astgen"),
+  AstGenTarget("csharpsrc2cpg_3-", "csharpsrc2cpg.dotnetastgen_version", "dotnet-astgen", "dotnetastgen"),
+  AstGenTarget("rust2cpg_3-", "rust2cpg.rust_ast_gen_version", "rust-astgen", "rust_ast_gen"),
+  // Swift names its releases differently from the rest, hence the explicit suffixes
+  AstGenTarget(
+    "swiftsrc2cpg_3-",
+    "swiftsrc2cpg.astgen_version",
+    "swift-astgen",
+    "SwiftAstGen",
+    windows = "-win.exe",
+    mac = "-mac",
+    macArm = "-mac"
+  )
 )
 
 lazy val astGenDownload = taskKey[Seq[File]]("Download the upstream astgen binaries for this platform")
 astGenDownload := {
   val cp  = (Compile / dependencyClasspath).value.map(_.data)
   val log = streams.value.log
-  astGenTargets.value.flatMap { case (jarPrefix, configKey, tagPrefix, binary) =>
-    val version = DownloadHelper.versionFromDependencyJar(cp, jarPrefix, configKey)
-    val base    = s"https://github.com/joernio/astgen-monorepo/releases/download/$tagPrefix/v$version/"
+  astGenTargets.value.flatMap { t =>
+    val version = DownloadHelper.versionFromDependencyJar(cp, t.jarPrefix, t.configKey)
+    val base    = s"https://github.com/joernio/astgen-monorepo/releases/download/${t.tagPrefix}/v$version/"
     val names = DownloadHelper.platformBinaries(
-      windows = Some(s"$binary-windows.exe"),
-      linux = Some(s"$binary-linux"),
-      linuxArm = Some(s"$binary-linux-arm64"),
-      mac = Some(s"$binary-macos"),
-      macArm = Some(s"$binary-macos-arm64")
+      windows = Some(s"${t.binary}${t.windows}"),
+      linux = Some(s"${t.binary}${t.linux}"),
+      linuxArm = Some(s"${t.binary}${t.linuxArm}"),
+      mac = Some(s"${t.binary}${t.mac}"),
+      macArm = Some(s"${t.binary}${t.macArm}")
     )
-    val into = target.value / "astgen" / s"$tagPrefix-$version"
+    val into = target.value / "astgen" / s"${t.tagPrefix}-$version"
     names.map { name =>
       val file = DownloadHelper.ensureIsAvailableVerified(base, name, into / name)
       log.debug(s"astgen ready: $file")

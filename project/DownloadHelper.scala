@@ -7,6 +7,24 @@ import scala.sys.process.stringToProcess
 /** Helpers for downloading external artifacts (astgen binaries) at build time. Ported from joernio/joern's
   * `project/DownloadHelper.scala` to sbt 1.x (no cached-task API).
   */
+/** One upstream frontend's native AST generator.
+  *
+  * The release naming is not uniform across the astgen-monorepo projects -- Swift publishes `SwiftAstGen-mac` and
+  * `SwiftAstGen-win.exe` where the others use `-macos` and `-windows.exe` -- so the per-platform suffixes are data
+  * rather than a convention this build can assume.
+  */
+final case class AstGenTarget(
+  jarPrefix: String,
+  configKey: String,
+  tagPrefix: String,
+  binary: String,
+  windows: String = "-windows.exe",
+  linux: String = "-linux",
+  linuxArm: String = "-linux-arm64",
+  mac: String = "-macos",
+  macArm: String = "-macos-arm64"
+)
+
 object DownloadHelper {
 
   /** The value of a `val name = "..."` in Joern's own `project/Versions.scala`, at the pinned release.

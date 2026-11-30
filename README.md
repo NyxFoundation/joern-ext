@@ -5,7 +5,7 @@
 **Code property graphs that know your framework.**
 
 A [Joern](https://joern.io) distribution with a Solidity frontend, entry-point and taint models for
-eleven languages, and one command that turns source code into a queryable, tagged CPG.
+twelve languages, and one command that turns source code into a queryable, tagged CPG.
 
 [![CI](https://github.com/NyxFoundation/joern-ext/actions/workflows/ci.yml/badge.svg)](https://github.com/NyxFoundation/joern-ext/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/NyxFoundation/joern-ext?sort=semver&color=success)](https://github.com/NyxFoundation/joern-ext/releases/latest)
@@ -90,7 +90,7 @@ with the source, the dangerous call, which arguments the data reaches, and the s
 finds nothing it says which kind of nothing, because "no source was tagged" and "no flow was found"
 are different answers and only one of them is about your code.
 
-The same two tag names work across all eleven languages. Tag values say *why*
+The same two tag names work across all twelve languages. Tag values say *why*
 (`solidity:public:payable`, `spring:GET /users/{id}`, `python:command:subprocess`), so a report can
 quote the reason instead of a node id.
 
@@ -110,13 +110,13 @@ quote the reason instead of a node id.
 | **Kotlin** | `kotlin2cpg` | in-process | Ktor routing, Spring, JAX-RS | `call.receive*` → JDBC, Exposed, `Runtime.exec` |
 | **C / C++** | `c2cpg` | in-process | `main`, libFuzzer harnesses | `argv`, `getenv`, `recv` → `strcpy`, `system`, format strings |
 | **JVM bytecode** | `jimple2cpg` | in-process | not modelled yet | not modelled yet |
-| Swift, Ghidra, ABAP | upstream | needs Joern dist | not modelled yet | not modelled yet |
+| **Swift** | `swiftsrc2cpg` | in-process | Vapor routes, app deep links and lifecycle | `req.query`, an opened `URL` → `Process`, format strings, file writes |
+| Ghidra, ABAP | upstream | needs Joern dist | not modelled yet | not modelled yet |
 
 "In-process" means the frontend runs inside `joern-ext` with no extra setup at all — no Joern
-distribution, no `JOERN_HOME`, no network, no second JVM. **Every language modelled here is, except
-Swift.**
+distribution, no `JOERN_HOME`, no network, no second JVM. **Every language modelled here is.**
 
-Seven are pure JVM and arrive from Maven. Four need a native AST generator, which the build
+Seven are pure JVM and arrive from Maven. Five need a native AST generator, which the build
 downloads from [`joernio/astgen-monorepo`](https://github.com/joernio/astgen-monorepo) at the
 version the frontend itself pins, checks against the release's `SHA256SUMS`, and bundles into one
 shared `bin/astgen` directory. That version is read out of each frontend's own `application.conf` on
@@ -129,9 +129,9 @@ so and names the package rather than letting the frontend report that it "could 
 The phar is pinned by a checksum recorded by hand in `runner/php-parser-checksums.txt`, because that
 release publishes none.
 
-**Swift is the one exception left.** `SwiftAstGen` is 183 MB, more than this entire distribution, for
-the language asked for least here, so it still needs a Joern distribution — which **the Docker image
-contains**, so it works there out of the box.
+Nothing else is left: Swift is in too, at the cost of `SwiftAstGen`'s 183 MB, which is why the
+distribution is 754 MB. Only Ghidra and ABAP still need a Joern distribution, and neither is
+modelled here — **the Docker image contains the distribution**, so they work there.
 
 ## Install
 

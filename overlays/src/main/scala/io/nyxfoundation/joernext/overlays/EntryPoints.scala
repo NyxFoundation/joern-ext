@@ -35,10 +35,50 @@ object FrameworkModels {
       PhpWebModel,
       RustWebModel,
       KtorModel,
-      CNativeModel
+      CNativeModel,
+      SwiftModel
     )
 
   def applicable(cpg: Cpg): List[FrameworkModel] = all.filter(_.appliesTo(cpg))
+}
+
+/** Swift: a Vapor route closure on the server, and on the app side the system callbacks that hand the process data from
+  * outside it -- a URL opened by another app, a push notification, a universal link.
+  *
+  * The app-side entries matter more than they look: a deep-link handler is the one place in an app where a string from
+  * an untrusted sender becomes program input, and it is reached by the framework, never by the app's own code.
+  */
+object SwiftModel extends FrameworkModel {
+  val name = "swift"
+
+  private val appEntryPoints = Map(
+    "application"                              -> "swift:app:lifecycle",
+    "applicationDidFinishLaunchingWithOptions" -> "swift:app:lifecycle",
+    "onOpenURL"                                -> "swift:app:deep-link",
+    "openURL"                                  -> "swift:app:deep-link",
+    "continueUserActivity"                     -> "swift:app:universal-link",
+    "didReceiveRemoteNotification"             -> "swift:app:push"
+  )
+
+  private val vaporVerbs = Set("get", "post", "put", "patch", "delete", "on")
+
+  def appliesTo(cpg: Cpg): Boolean = Set("SWIFTSRC", "SWIFT").contains(ModelSupport.language(cpg))
+
+  def entryPoints(cpg: Cpg): Iterator[(Method, String)] = {
+    val lifecycle = cpg.method.filterNot(_.isExternal).flatMap(m => appEntryPoints.get(m.name).map(m -> _))
+    // Vapor: `app.get("users", ":id") { req in ... }` -- the handler is the closure argument
+    val routes = cpg.call
+      .filter(c => vaporVerbs.contains(c.name))
+      .filter { c =>
+        val receiver = ModelSupport.receiverCode(c)
+        receiver == "app" || receiver == "routes" || receiver.endsWith(".routes")
+      }
+      .flatMap { call =>
+        val path = call.argument.isLiteral.code.l.map(_.replaceAll("\"", "")).mkString("/")
+        ModelSupport.handlers(cpg, call, 1).map(_ -> s"vapor:${call.name.toUpperCase} /$path")
+      }
+    lifecycle ++ routes.iterator
+  }
 }
 
 /** C and C++: there is no web framework to recognise, so the entry point is where the operating system or a fuzzing
