@@ -54,6 +54,33 @@ descriptive status list. No criteria for a level, and no minimum required to mer
 defined anywhere in the Joern sources. Earlier wording here implied otherwise; it was wrong and has
 been corrected.
 
+**Which subsystem a bug touches decides who fixes it, and that is the whole game.** Core, `joern-cli`,
+`x2cpg` and the dataflow engine are fixed by a maintainer, usually the same day, and they say not to
+send a patch: both our reports got *"There's no need for a separate PR."* A frontend bug is handed
+back. On a `gosrc2cpg` report the answer was *"without any active developer working on the gosrc2cpg
+frontend we more or less rely on community contributions. Please feel free to submit a PR."*
+
+Our own five reports are the controlled experiment, filed within minutes of each other by one person
+at one level of detail:
+
+| report | subsystem | outcome |
+| --- | --- | --- |
+| #6594 | `dataflowengineoss` | root-caused beyond what we reported and fixed by a maintainer, ~8 h |
+| #6595 | `joern-cli` | fixed by a maintainer, ~8 h |
+| #6598 | new frontend | declined on capacity, under a day |
+| #6596 | `rust2cpg` | no reply |
+| #6597 | `rubysrc2cpg` | no reply |
+
+Someone else's batch of eight reports shows the same split from the outside: filed on one day in the
+same format, the single `javasrc2cpg` one was closed by a fix PR within days, while five
+`kotlin2cpg`, one `pysrc2cpg` and a second `javasrc2cpg` report still have **zero comments** seven
+weeks on. Report quality was not the variable.
+
+So the realistic expectation for our two open frontend issues is that nobody upstream will pick them
+up. If either matters enough, the route is a pull request from us, built to the checklist below.
+Neither currently blocks anything here: the Rust lowering costs call-resolution on loops, and the
+Ruby gaps are why Rails DSL calls stay unresolved, both already measured in `bench/README.md`.
+
 **If we ever do send a PR**, `contributing-docs/08_pull_requests.md` is the binding checklist, not the
 website's older contribution guide: a `[module] Imperative title`, a description that is not empty,
 **a unit test that fails without the fix**, `sbt "scalafmt ; Test/scalafmt"`, a clean scalafix diff,
