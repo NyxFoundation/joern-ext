@@ -70,9 +70,11 @@ Fields worth knowing:
 
 - **`category`** is the middle field of the sink's tag: `sql`, `command`, `code`, `file`,
   `deserialize`, `ssrf`, `xss`, `redirect`, `xxe`, `ldap`, and `call`/`selfdestruct` for Solidity.
-- **`sink.arguments`** are the argument positions the data was found to reach, 1-based, 0 for the
-  receiver. This is the field to filter on. A flow into a query or command string is the finding; a
-  flow into a connection handle or a file handle usually is not. Both can appear for one call,
+- **`sink.arguments`** are the argument positions the data was found to reach, 1-based, with 0 for
+  the receiver. This is the field to filter on, but read it per category rather than with one rule.
+  For a SQL or command sink the finding is the flow into the query or command string, and a flow
+  into a connection handle usually is not. For a Solidity external call the receiver *is* the
+  finding: argument 0 is the address being called. Several positions can appear for one call,
   because a call with no declared data-flow semantics over-approximates and taint at one argument
   marks the others.
 - **`source.kind`** is `SOURCE` for a tagged expression and `ENTRY_POINT` for a parameter of a method
