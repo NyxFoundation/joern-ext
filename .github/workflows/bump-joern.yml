@@ -33,8 +33,20 @@ jobs:
       - uses: sbt/setup-sbt@v1
         if: steps.bump.outputs.changed == 'true'
       - name: Compile and test against the new Joern
+        id: tests
         if: steps.bump.outputs.changed == 'true'
-        run: sbt -batch test
+        run: |
+          set -o pipefail
+          sbt -batch test 2>&1 | tee test.log
+          # A workaround for an upstream defect is guarded by a test that CANCELS, rather than fails, once the
+          # pinned Joern carries the fix (see SemanticsCountTest). Cancelling keeps this workflow green so the
+          # bump still opens, and the cancellation message says which workaround is now removable. Surface it in
+          # the pull request body, because nobody reads a green log.
+          {
+            echo 'removable<<EOFMARK'
+            grep -B1 'CANCELED' test.log | sed 's/^\[info\]//' || true
+            echo EOFMARK
+          } >> $GITHUB_OUTPUT
       - name: Open a pull request
         if: steps.bump.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@v7
@@ -44,4 +56,16 @@ jobs:
           commit-message: "Bump Joern to ${{ steps.bump.outputs.version }}"
           body: |
             Weekly upstream bump. Tests passed against Joern ${{ steps.bump.outputs.version }}.
+
+            Note that `JOERN_HOME` is not set here, so the end-to-end taint tests skip; CI on the
+            pull request itself runs them.
+
+            <details><summary>Workarounds this release may make removable (cancelled tests)</summary>
+
+            ```
+            ${{ steps.tests.outputs.removable }}
+            ```
+
+            Empty means none. A cancelled test names a workaround whose upstream fix has landed.
+            </details>
           labels: dependencies

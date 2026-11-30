@@ -30,11 +30,19 @@ class SemanticsCountTest extends AnyWordSpec with Matchers {
         val parsed = new FullNameSemanticsParser().parse(Pipeline.normalizeSemantics(text)).map(_.methodFullName)
         parsed should contain theSameElementsAs List("trim", "htmlspecialchars")
       }
-      s"and the raw text really does lose one across $name" in {
-        // guards against the day upstream fixes this and the normalisation becomes dead weight: this test then
-        // fails, and the workaround can be removed with evidence rather than guessed at
+      s"still need the normalisation for $name" in {
+        // The signal for deleting the workaround. While the upstream bug is present this passes; once the pinned
+        // Joern carries the fix it CANCELS rather than fails, so the weekly upstream-bump PR still gets opened and
+        // its log carries the instruction. A failure here would stop that workflow before it opens anything.
         val raw = new FullNameSemanticsParser().parse(text).map(_.methodFullName)
-        withClue(s"upstream may have fixed this; raw parse gave $raw ") { raw should have size 1 }
+        if (raw.sizeIs > 1) {
+          cancel(
+            s"Joern ${Versions.joern} no longer loses an entry across $name: joernio/joern#6599 has reached the " +
+              "pinned release. When every case here cancels, delete Pipeline.normalizeSemantics, its call sites " +
+              "and these tests."
+          )
+        }
+        raw should have size 1
       }
     }
   }
