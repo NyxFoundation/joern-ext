@@ -6,7 +6,9 @@ import io.joern.joerncli.CpgBasedTool
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
-import java.nio.file.{Files, Path}
+import io.shiftleft.semanticcpg.utils.ExternalCommand
+
+import java.nio.file.{Files, Path, Paths}
 import java.util.Comparator
 import scala.util.Using
 
@@ -53,6 +55,30 @@ class InProcessLanguageTests extends AnyWordSpec with Matchers {
         cpg.method.nameExact("main").size shouldBe 1
         cpg.method.where(_.tag.nameExact("ENTRY_POINT")).name.l shouldBe List("main")
         cpg.call.nameExact("strcpy").where(_.tag.nameExact("SINK")).size shouldBe 1
+        cpg.call.nameExact("system").where(_.tag.nameExact("SINK")).size shouldBe 1
+      }
+    }
+  }
+
+  "PHP, with no Joern distribution" should {
+    // The one in-process language with an external requirement: php2cpg runs the bundled PHP-Parser phar through a
+    // system `php`. Skipped where there is none, which is also exactly what the runner refuses to guess about.
+    "find the bundled phar and carry both superglobals to their sinks" in {
+      if (ExternalCommand.run(Seq("php", "--version"), Some(Paths.get("."))).exitCode != 0) {
+        cancel("no `php` on PATH")
+      }
+      build(
+        "PHP",
+        Map("vuln.php" -> """<?php
+            |function lookup($conn) {
+            |  $id = $_GET['id'];
+            |  mysqli_query($conn, "SELECT * FROM users WHERE id = '" . $id . "'");
+            |  system("ping " . $_POST['host']);
+            |}
+            |""".stripMargin)
+      ) { cpg =>
+        cpg.method.nameExact("lookup").size shouldBe 1
+        cpg.call.nameExact("mysqli_query").where(_.tag.nameExact("SINK")).size shouldBe 1
         cpg.call.nameExact("system").where(_.tag.nameExact("SINK")).size shouldBe 1
       }
     }

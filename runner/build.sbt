@@ -18,6 +18,7 @@ libraryDependencies ++= Seq(
   "io.joern"         %% "jssrc2cpg"     % Versions.joern,
   "io.joern"         %% "csharpsrc2cpg" % Versions.joern,
   "io.joern"         %% "rust2cpg"      % Versions.joern,
+  "io.joern"         %% "php2cpg"       % Versions.joern,
   "com.github.scopt" %% "scopt"     % Versions.scopt,
   "org.scalatest"    %% "scalatest" % Versions.scalatest % Test
 )
@@ -86,8 +87,49 @@ Universal / mappings ++= astGenDownload.value.map(f => f -> s"bin/astgen/${f.get
 // The frontends resolve `bin/astgen` relative to where their classes live, which in a test run is this module's
 // base directory rather than the staged distribution. Copying them there is what lets the in-process language
 // tests run; the directory is generated, and gitignored.
+// php2cpg runs PHP-Parser as a .phar through a system `php` interpreter. The phar is a megabyte and can be
+// bundled; the interpreter cannot, so PHP is the one in-process language with an external requirement. The
+// frontend looks for `bin/php-parser/php-parser.php`, a one-line wrapper that requires the versioned phar.
+lazy val phpParserDownload = taskKey[Seq[File]]("Download the pinned PHP-Parser phar and write its wrapper")
+phpParserDownload := {
+  val version = DownloadHelper.joernBuildVersion(Versions.joern, "phpParser")
+  val sums = IO
+    .readLines(baseDirectory.value / "php-parser-checksums.txt")
+    .map(_.trim)
+    .filterNot(l => l.isEmpty || l.startsWith("#"))
+    .map(_.split("\\s+").toList)
+    .collect { case v :: sum :: Nil => v -> sum }
+    .toMap
+  val sha = sums.getOrElse(
+    version,
+    sys.error(
+      s"Joern $version pins PHP-Parser $version, which is not listed in runner/php-parser-checksums.txt. " +
+        "Verify the phar against the copy in the matching Joern distribution and record its sha256 there."
+    )
+  )
+  val pharName = s"php-parser-$version.phar"
+  val into     = target.value / "php-parser" / version
+  val phar = DownloadHelper.ensureIsAvailablePinned(
+    s"https://github.com/joernio/PHP-Parser/releases/download/v$version/php-parser.phar",
+    into / pharName,
+    sha
+  )
+  val wrapper = into / "php-parser.php"
+  IO.write(wrapper, s"<?php\nrequire('$pharName');?>")
+  Seq(phar, wrapper)
+}
+
+Universal / mappings ++= phpParserDownload.value.map(f => f -> s"bin/php-parser/${f.getName}")
+
 lazy val astGenStage = taskKey[Unit]("Copy the astgen binaries to runner/bin/astgen for tests")
-astGenStage := DownloadHelper.stageArtifacts(astGenDownload.value, Seq(baseDirectory.value / "bin" / "astgen"))
+astGenStage := {
+  DownloadHelper.stageArtifacts(astGenDownload.value, Seq(baseDirectory.value / "bin" / "astgen"))
+  DownloadHelper.stageArtifacts(
+    phpParserDownload.value,
+    Seq(baseDirectory.value / "bin" / "php-parser"),
+    executable = false
+  )
+}
 Test / compile := ((Test / compile).dependsOn(astGenStage)).value
 Universal / stage := ((Universal / stage).dependsOn(LocalProject("solidity2cpg") / Compile / compile)).value
 

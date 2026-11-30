@@ -1,0 +1,11 @@
+# php2cpg runs nikic's PHP-Parser as a .phar. Joern pins the version in its own project/Versions.scala
+# (`phpParser`), and the build checks that value against the entries here: an unlisted version fails the
+# build rather than downloading something nobody has looked at.
+#
+# The release at joernio/PHP-Parser publishes no checksum file, so each line is recorded by hand after
+# verifying the download against the copy inside the official Joern distribution. Both sources agreed for
+# the entry below.
+#
+# To add a version: download the phar, compare it with the one in joern-cli/frontends/php2cpg/bin/php-parser/
+# of the matching Joern release, and add `<version> <sha256>` only if they are identical.
+4.15.10 9e33ef03889717059ee6fccb00f47ef05831599c10065ecc762d5d32ddd8b931

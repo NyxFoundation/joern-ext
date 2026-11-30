@@ -103,7 +103,7 @@ quote the reason instead of a node id.
 | **Python** | `pysrc2cpg` | in-process | Flask, FastAPI, Django, DRF routers | `request.*` → `subprocess`, `eval`, pickle, SQL |
 | **Ruby** | `rubysrc2cpg` | in-process | Rails controllers matched to `config/routes.rb` | `params` → `eval`, `system`, `constantize`, SQL |
 | **JavaScript / TS** | `jssrc2cpg` | in-process | Express, Fastify, Koa | `req.body/query` → `child_process`, `eval`, SQL |
-| **PHP** | `php2cpg` | needs Joern dist + `php` | Laravel, Symfony, plain scripts | `$_GET`/`$_POST` → `mysqli_query`, `system`, `include` |
+| **PHP** | `php2cpg` | in-process, needs `php` | Laravel, Symfony, plain scripts | `$_GET`/`$_POST` → `mysqli_query`, `system`, `include` |
 | **Go** | `gosrc2cpg` | in-process | `net/http`, gin, echo, chi | `FormValue`, `r.Body` → `exec.Command`, SQL |
 | **C#** | `csharpsrc2cpg` | in-process | ASP.NET MVC, minimal APIs, WebForms | `Request.*`, `[FromBody]` → ADO.NET, `Process` |
 | **Rust** | `rust2cpg` | in-process | axum, actix-web, rocket | extractors → `Command`, sqlx, unsafe |
@@ -113,23 +113,25 @@ quote the reason instead of a node id.
 | Swift, Ghidra, ABAP | upstream | needs Joern dist | not modelled yet | not modelled yet |
 
 "In-process" means the frontend runs inside `joern-ext` with no extra setup at all — no Joern
-distribution, no `JOERN_HOME`, no network, no second JVM. **Ten of the eleven are.**
+distribution, no `JOERN_HOME`, no network, no second JVM. **Every language modelled here is, except
+Swift.**
 
-Half of them are pure JVM and arrive from Maven. The other half need a native AST generator, which
-the build downloads from [`joernio/astgen-monorepo`](https://github.com/joernio/astgen-monorepo) at
-the version the frontend itself pins, checks against the release's `SHA256SUMS`, and bundles into
-one shared `bin/astgen` directory. The version is read out of each frontend's own `application.conf`
-on the classpath, so bumping Joern keeps the binaries in step by itself.
+Seven are pure JVM and arrive from Maven. Four need a native AST generator, which the build
+downloads from [`joernio/astgen-monorepo`](https://github.com/joernio/astgen-monorepo) at the
+version the frontend itself pins, checks against the release's `SHA256SUMS`, and bundles into one
+shared `bin/astgen` directory. That version is read out of each frontend's own `application.conf` on
+the classpath, so bumping Joern keeps the binaries in step by itself.
 
-Two exceptions, both deliberate:
+**PHP is the one with a requirement this cannot carry.** `php2cpg` runs PHP-Parser as a `.phar`,
+which is bundled, through a system `php` interpreter, which is not something a jar can contain. Give
+it `php` 7.1 or later on `PATH` and it runs in-process like the rest; without one, `joern-ext` says
+so and names the package rather than letting the frontend report that it "could not be executed".
+The phar is pinned by a checksum recorded by hand in `runner/php-parser-checksums.txt`, because that
+release publishes none.
 
-| | why it still needs the distribution |
-| --- | --- |
-| **PHP** | `php2cpg` runs a `.phar` through a system `php` interpreter, which cannot be bundled as a jar |
-| **Swift** | `SwiftAstGen` is 183 MB, more than this entire distribution, for the language least asked for here |
-
-Both work out of the box in **the Docker image, which contains the full distribution** — it only
-matters if you install from a zip.
+**Swift is the one exception left.** `SwiftAstGen` is 183 MB, more than this entire distribution, for
+the language asked for least here, so it still needs a Joern distribution — which **the Docker image
+contains**, so it works there out of the box.
 
 ## Install
 

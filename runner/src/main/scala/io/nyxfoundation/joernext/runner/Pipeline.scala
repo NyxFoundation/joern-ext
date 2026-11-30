@@ -11,6 +11,7 @@ import io.joern.gosrc2cpg.GoSrc2Cpg
 import io.joern.jssrc2cpg.JsSrc2Cpg
 import io.joern.csharpsrc2cpg.CSharpSrc2Cpg
 import io.joern.rust2cpg.Rust2Cpg
+import io.joern.php2cpg.Php2Cpg
 import io.joern.javasrc2cpg.{Config as JavaConfig, JavaSrc2Cpg}
 import io.joern.jimple2cpg.Jimple2Cpg
 import io.joern.kotlin2cpg.Kotlin2Cpg
@@ -164,7 +165,8 @@ object Pipeline {
     "GOLANG"         -> (() => new GoSrc2Cpg()),
     "JSSRC"          -> (() => new JsSrc2Cpg()),
     "CSHARPSRC"      -> (() => new CSharpSrc2Cpg()),
-    "RUST"           -> (() => new Rust2Cpg())
+    "RUST"           -> (() => new Rust2Cpg()),
+    "PHP"            -> (() => new Php2Cpg())
   )
 
   /** The frontend-specific post-processing (type recovery, import resolution, ...) that `joern-parse` applies. */
@@ -223,6 +225,15 @@ object Pipeline {
       log(s"--with-dependencies has no effect for $language (the frontend has no dependency mode)")
     }
     val effective = config.copy(frontendArgs = depArgs ++ config.frontendArgs)
+    // PHP is the one in-process frontend with a requirement this distribution cannot carry: php2cpg runs its
+    // bundled .phar through a system `php`. Say that plainly rather than letting the frontend report that it
+    // "could not be executed".
+    if (language == "PHP" && ExternalCommand.run(Seq("php", "--version"), Some(Paths.get("."))).exitCode != 0) {
+      throw new IllegalStateException(
+        "PHP needs a `php` interpreter on PATH (7.1 or later): php2cpg runs PHP-Parser through it. " +
+          "The Docker image already has one; otherwise install php-cli."
+      )
+    }
     inProcessFrontends.get(language) match {
       case Some(newFrontend) if effective.frontendArgs.isEmpty =>
         parseInProcess(effective, language, newFrontend(), cpgPath, outDir)

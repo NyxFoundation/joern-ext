@@ -9,6 +9,35 @@ import scala.sys.process.stringToProcess
   */
 object DownloadHelper {
 
+  /** The value of a `val name = "..."` in Joern's own `project/Versions.scala`, at the pinned release.
+    *
+    * php2cpg does not record the PHP-Parser version in a resource the way the astgen frontends do, so the only
+    * authoritative place is Joern's build. Reading it keeps the phar in step with `joernVersion` instead of relying
+    * on someone remembering.
+    */
+  def joernBuildVersion(joernVersion: String, name: String): String = {
+    val url  = s"https://raw.githubusercontent.com/joernio/joern/v$joernVersion/project/Versions.scala"
+    val tmp  = IO.createTemporaryDirectory / "Versions.scala"
+    try {
+      downloadWithRetries(new URI(url).toURL, tmp)
+      val pattern = s"""val\\s+$name\\s*=\\s*"([^"]+)"""".r
+      pattern.findFirstMatchIn(IO.read(tmp)).map(_.group(1)).getOrElse(sys.error(s"no `val $name` in $url"))
+    } finally IO.delete(tmp.getParentFile)
+  }
+
+  /** Downloads `url` to `localFile` and checks it against a checksum recorded by hand. */
+  def ensureIsAvailablePinned(url: String, localFile: File, expectedSha256: String): File = {
+    if (localFile.exists && sha256Of(localFile) == expectedSha256) return localFile
+    IO.delete(localFile)
+    ensureIsAvailable(url, localFile, executable = false)
+    val actual = sha256Of(localFile)
+    if (actual != expectedSha256) {
+      IO.delete(localFile)
+      sys.error(s"checksum mismatch for $url: expected $expectedSha256, got $actual")
+    }
+    localFile
+  }
+
   /** Reads a config key out of the `application.conf` inside a dependency jar.
     *
     * Each upstream frontend pins the astgen version it was built against (`jssrc2cpg.astgen_version`, ...), so
