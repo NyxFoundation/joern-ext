@@ -695,7 +695,11 @@ object SourcesAndSinks {
           "Order",
           "Select",
           "Prepare"
-        )
+        ),
+        // `r.URL.Query()` reads request parameters and `r.Form`/`r.PostForm` are the parsed body: all of them are
+        // sources, and none is a database call. `Query` is the collision that matters, since every Go web handler
+        // has one.
+        excludePattern = Some(r("(?s)(\\.URL|\\.Form|\\.PostForm|url\\.Values|r\\.Header)"))
       ),
       CallRule(
         "command",

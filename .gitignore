@@ -16,3 +16,6 @@ docker/joern-cli/
 
 # Joern creates this when a script or the console imports a CPG from inside the repo.
 workspace/
+
+# generated: astgen binaries copied here so the in-process language tests can resolve them
+runner/bin/

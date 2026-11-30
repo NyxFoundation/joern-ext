@@ -58,6 +58,51 @@ class InProcessLanguageTests extends AnyWordSpec with Matchers {
     }
   }
 
+  "Go, with no Joern distribution" should {
+    "find the bundled goastgen and carry a request parameter into exec.Command" in {
+      build(
+        "GOLANG",
+        Map(
+          "go.mod"  -> "module example.com/demo\n\ngo 1.21\n",
+          "main.go" -> """package main
+            |
+            |import (
+            |  "net/http"
+            |  "os/exec"
+            |)
+            |
+            |func handler(w http.ResponseWriter, r *http.Request) {
+            |  cmd := r.URL.Query().Get("cmd")
+            |  exec.Command("sh", "-c", cmd).Run()
+            |}
+            |""".stripMargin
+        )
+      ) { cpg =>
+        cpg.method.nameExact("handler").size shouldBe 1
+        cpg.call.nameExact("Command").where(_.tag.nameExact("SINK")).size shouldBe 1
+        // r.URL.Query() is a request read, not a database call: the Go sql rule excludes it by receiver
+        cpg.call.code(".*URL.Query.*").where(_.tag.nameExact("SINK")).size shouldBe 0
+      }
+    }
+  }
+
+  "JavaScript, with no Joern distribution" should {
+    "find the bundled astgen and recognise the Express route" in {
+      build(
+        "JSSRC",
+        Map("app.js" -> """const express = require('express');
+            |const { exec } = require('child_process');
+            |const app = express();
+            |app.get('/run', (req, res) => { exec(req.query.cmd); });
+            |""".stripMargin)
+      ) { cpg =>
+        cpg.method.where(_.tag.nameExact("ENTRY_POINT")).tag.nameExact("ENTRY_POINT").value.l shouldBe
+          List("express:GET /run")
+        cpg.call.nameExact("exec").where(_.tag.nameExact("SINK")).size should be >= 1
+      }
+    }
+  }
+
   "Kotlin, with no Joern distribution" should {
     "build a graph from a Gradle-shaped source tree" in {
       // kotlin2cpg finds no files in a flat directory, which is its own behaviour and not ours: the distribution's

@@ -7,6 +7,10 @@ import io.joern.dataflowengineoss.semanticsloader.{FlowSemantic, FullNameSemanti
 import io.joern.joerncli.{CpgBasedTool, JoernExport}
 import io.joern.joerncli.JoernExport.{Format, Representation}
 import io.joern.c2cpg.C2Cpg
+import io.joern.gosrc2cpg.GoSrc2Cpg
+import io.joern.jssrc2cpg.JsSrc2Cpg
+import io.joern.csharpsrc2cpg.CSharpSrc2Cpg
+import io.joern.rust2cpg.Rust2Cpg
 import io.joern.javasrc2cpg.{Config as JavaConfig, JavaSrc2Cpg}
 import io.joern.jimple2cpg.Jimple2Cpg
 import io.joern.kotlin2cpg.Kotlin2Cpg
@@ -156,7 +160,11 @@ object Pipeline {
     "KOTLIN"         -> (() => new Kotlin2Cpg()),
     "NEWC"           -> (() => new C2Cpg()),
     "C"              -> (() => new C2Cpg()),
-    "JAVA"           -> (() => new Jimple2Cpg())
+    "JAVA"           -> (() => new Jimple2Cpg()),
+    "GOLANG"         -> (() => new GoSrc2Cpg()),
+    "JSSRC"          -> (() => new JsSrc2Cpg()),
+    "CSHARPSRC"      -> (() => new CSharpSrc2Cpg()),
+    "RUST"           -> (() => new Rust2Cpg())
   )
 
   /** The frontend-specific post-processing (type recovery, import resolution, ...) that `joern-parse` applies. */

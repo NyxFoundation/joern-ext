@@ -9,6 +9,27 @@ import scala.sys.process.stringToProcess
   */
 object DownloadHelper {
 
+  /** Reads a config key out of the `application.conf` inside a dependency jar.
+    *
+    * Each upstream frontend pins the astgen version it was built against (`jssrc2cpg.astgen_version`, ...), so
+    * reading it from the jar that is actually on the classpath keeps the binary we download in step with whatever
+    * `joernVersion` says. Hardcoding it here would let the weekly Joern bump drift silently, and the frontend
+    * rejects a binary whose `--version` does not match.
+    */
+  def versionFromDependencyJar(classpath: Seq[File], jarNamePrefix: String, configKey: String): String = {
+    val jar = classpath
+      .find(f => f.getName.startsWith(jarNamePrefix) && f.getName.endsWith(".jar"))
+      .getOrElse(sys.error(s"no jar starting with '$jarNamePrefix' on the classpath"))
+    val loader = new java.net.URLClassLoader(Array(jar.toURI.toURL), null)
+    try {
+      val stream = Option(loader.getResourceAsStream("application.conf"))
+        .getOrElse(sys.error(s"${jar.getName} has no application.conf"))
+      val text = try scala.io.Source.fromInputStream(stream, "UTF-8").mkString
+      finally stream.close()
+      com.typesafe.config.ConfigFactory.parseString(text).resolve().getString(configKey)
+    } finally loader.close()
+  }
+
   def appConfigVersion(resourceDirectory: File, configKey: String): String =
     com.typesafe.config.ConfigFactory
       .parseFile(resourceDirectory / "application.conf")
@@ -51,6 +72,50 @@ object DownloadHelper {
       case (OS.Mac, _)              => pick(mac, macArm)
       case _                        => Seq(windows, windowsArm, linux, linuxArm, mac, macArm).flatten
     }
+  }
+
+  /** Downloads `url` to `localFile` and checks it against the `SHA256SUMS` published beside it.
+    *
+    * These binaries are fetched over the network at build time and then executed by the frontend, so an unverified
+    * download would be the weakest link in the whole build. The sums file is fetched fresh each time rather than
+    * cached, so a tampered local copy cannot vouch for itself.
+    */
+  def ensureIsAvailableVerified(baseUrl: String, name: String, localFile: File): File = {
+    val expected = sha256From(s"${baseUrl}SHA256SUMS", name)
+    if (localFile.exists && sha256Of(localFile) == expected) {
+      localFile.setExecutable(true, false)
+      return localFile
+    }
+    IO.delete(localFile)
+    ensureIsAvailable(s"$baseUrl$name", localFile)
+    val actual = sha256Of(localFile)
+    if (actual != expected) {
+      IO.delete(localFile)
+      sys.error(s"checksum mismatch for $name: expected $expected, got $actual")
+    }
+    localFile
+  }
+
+  private def sha256From(sumsUrl: String, name: String): String = {
+    val tmp = IO.createTemporaryDirectory / "SHA256SUMS"
+    try {
+      downloadWithRetries(new URI(sumsUrl).toURL, tmp)
+      IO.read(tmp)
+        .linesIterator
+        .map(_.trim.split("\\s+").toList)
+        .collectFirst { case sum :: file :: Nil if file.stripPrefix("*") == name => sum.toLowerCase }
+        .getOrElse(sys.error(s"$name is not listed in $sumsUrl"))
+    } finally IO.delete(tmp.getParentFile)
+  }
+
+  private def sha256Of(file: File): String = {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    val buffer = new Array[Byte](65536)
+    sbt.io.Using.fileInputStream(file) { in =>
+      var read = in.read(buffer)
+      while (read > 0) { digest.update(buffer, 0, read); read = in.read(buffer) }
+    }
+    digest.digest().map(b => f"$b%02x").mkString
   }
 
   /** Downloads `url` to `localFile` unless it already exists. */

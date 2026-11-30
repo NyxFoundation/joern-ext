@@ -102,25 +102,34 @@ quote the reason instead of a node id.
 | **Java** | `javasrc2cpg` | in-process | Spring `@*Mapping`, JAX-RS, servlets | `getParameter`, Spring binding → JDBC, Runtime, XXE, LDAP |
 | **Python** | `pysrc2cpg` | in-process | Flask, FastAPI, Django, DRF routers | `request.*` → `subprocess`, `eval`, pickle, SQL |
 | **Ruby** | `rubysrc2cpg` | in-process | Rails controllers matched to `config/routes.rb` | `params` → `eval`, `system`, `constantize`, SQL |
-| **JavaScript / TS** | `jssrc2cpg` | needs Joern dist | Express, Fastify, Koa | `req.body/query` → `child_process`, `eval`, SQL |
+| **JavaScript / TS** | `jssrc2cpg` | in-process | Express, Fastify, Koa | `req.body/query` → `child_process`, `eval`, SQL |
 | **PHP** | `php2cpg` | needs Joern dist + `php` | Laravel, Symfony, plain scripts | `$_GET`/`$_POST` → `mysqli_query`, `system`, `include` |
-| **Go** | `gosrc2cpg` | needs Joern dist | `net/http`, gin, echo, chi | `FormValue`, `r.Body` → `exec.Command`, SQL |
-| **C#** | `csharpsrc2cpg` | needs Joern dist | ASP.NET MVC, minimal APIs, WebForms | `Request.*`, `[FromBody]` → ADO.NET, `Process` |
-| **Rust** | `rust2cpg` | needs Joern dist | axum, actix-web, rocket | extractors → `Command`, sqlx, unsafe |
+| **Go** | `gosrc2cpg` | in-process | `net/http`, gin, echo, chi | `FormValue`, `r.Body` → `exec.Command`, SQL |
+| **C#** | `csharpsrc2cpg` | in-process | ASP.NET MVC, minimal APIs, WebForms | `Request.*`, `[FromBody]` → ADO.NET, `Process` |
+| **Rust** | `rust2cpg` | in-process | axum, actix-web, rocket | extractors → `Command`, sqlx, unsafe |
 | **Kotlin** | `kotlin2cpg` | in-process | Ktor routing, Spring, JAX-RS | `call.receive*` → JDBC, Exposed, `Runtime.exec` |
 | **C / C++** | `c2cpg` | in-process | `main`, libFuzzer harnesses | `argv`, `getenv`, `recv` → `strcpy`, `system`, format strings |
 | **JVM bytecode** | `jimple2cpg` | in-process | not modelled yet | not modelled yet |
 | Swift, Ghidra, ABAP | upstream | needs Joern dist | not modelled yet | not modelled yet |
 
 "In-process" means the frontend runs inside `joern-ext` with no extra setup at all — no Joern
-distribution, no `JOERN_HOME`, no network. Seven of the eleven are, and the line is not arbitrary: a
-frontend needs the distribution exactly when it ships a native AST generator beside its jars
-(JavaScript's `astgen`, Go's `goastgen`, C#'s `dotnetastgen`, Rust's `rust_ast_gen`, Swift's
-`SwiftAstGen`) or a parser binary (PHP's `.phar`, which also needs a `php` interpreter). Everything
-else is pure JVM and comes from Maven.
+distribution, no `JOERN_HOME`, no network, no second JVM. **Ten of the eleven are.**
 
-The ones that do need it work out of the box in **the Docker image, which already contains the
-distribution** — it only matters if you install from a zip.
+Half of them are pure JVM and arrive from Maven. The other half need a native AST generator, which
+the build downloads from [`joernio/astgen-monorepo`](https://github.com/joernio/astgen-monorepo) at
+the version the frontend itself pins, checks against the release's `SHA256SUMS`, and bundles into
+one shared `bin/astgen` directory. The version is read out of each frontend's own `application.conf`
+on the classpath, so bumping Joern keeps the binaries in step by itself.
+
+Two exceptions, both deliberate:
+
+| | why it still needs the distribution |
+| --- | --- |
+| **PHP** | `php2cpg` runs a `.phar` through a system `php` interpreter, which cannot be bundled as a jar |
+| **Swift** | `SwiftAstGen` is 183 MB, more than this entire distribution, for the language least asked for here |
+
+Both work out of the box in **the Docker image, which contains the full distribution** — it only
+matters if you install from a zip.
 
 ## Install
 

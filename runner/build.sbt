@@ -14,6 +14,10 @@ libraryDependencies ++= Seq(
   "io.joern"         %% "kotlin2cpg"  % Versions.joern,
   "io.joern"         %% "c2cpg"       % Versions.joern,
   "io.joern"         %% "jimple2cpg"  % Versions.joern,
+  "io.joern"         %% "gosrc2cpg"     % Versions.joern,
+  "io.joern"         %% "jssrc2cpg"     % Versions.joern,
+  "io.joern"         %% "csharpsrc2cpg" % Versions.joern,
+  "io.joern"         %% "rust2cpg"      % Versions.joern,
   "com.github.scopt" %% "scopt"     % Versions.scopt,
   "org.scalatest"    %% "scalatest" % Versions.scalatest % Test
 )
@@ -27,12 +31,64 @@ Compile / unmanagedResourceDirectories += (ThisBuild / baseDirectory).value / "s
 Universal / packageName       := "joern-ext"
 Universal / topLevelDirectory := None
 
-// Bundle the solidityastgen binaries the frontend staged under frontends/solidity2cpg/bin/astgen, so that the
-// distribution works without a network connection: AstGenRunner resolves `<stage>/bin/astgen` relative to the jars.
+// Upstream frontends that need a native AST generator. Every one of them resolves it from a `bin/astgen` directory
+// beside the jars, and the binary names do not collide, so one shared directory serves all of them -- verified by
+// running gosrc2cpg from this layout and watching it report "Using goastgen from <stage>/bin/astgen/goastgen-linux".
+//
+// Each frontend pins the astgen version it was built against in its own application.conf, so the version is read
+// from the jar on the classpath rather than written here: the weekly Joern bump then keeps them in step on its own,
+// and a mismatch would make the frontend reject the binary.
+//
+// swiftsrc2cpg is deliberately absent. Its SwiftAstGen is 183 MB, which is more than this whole distribution, for
+// the language least asked for here. Swift still works through a Joern distribution.
+lazy val astGenTargets = settingKey[Seq[(String, String, String, String)]](
+  "frontend jar prefix, application.conf key, astgen-monorepo tag prefix, released binary name"
+)
+astGenTargets := Seq(
+  ("gosrc2cpg_3-", "gosrc2cpg.goastgen_version", "go-astgen", "goastgen"),
+  ("jssrc2cpg_3-", "jssrc2cpg.astgen_version", "javascript-astgen", "astgen"),
+  ("csharpsrc2cpg_3-", "csharpsrc2cpg.dotnetastgen_version", "dotnet-astgen", "dotnetastgen"),
+  ("rust2cpg_3-", "rust2cpg.rust_ast_gen_version", "rust-astgen", "rust_ast_gen")
+)
+
+lazy val astGenDownload = taskKey[Seq[File]]("Download the upstream astgen binaries for this platform")
+astGenDownload := {
+  val cp  = (Compile / dependencyClasspath).value.map(_.data)
+  val log = streams.value.log
+  astGenTargets.value.flatMap { case (jarPrefix, configKey, tagPrefix, binary) =>
+    val version = DownloadHelper.versionFromDependencyJar(cp, jarPrefix, configKey)
+    val base    = s"https://github.com/joernio/astgen-monorepo/releases/download/$tagPrefix/v$version/"
+    val names = DownloadHelper.platformBinaries(
+      windows = Some(s"$binary-windows.exe"),
+      linux = Some(s"$binary-linux"),
+      linuxArm = Some(s"$binary-linux-arm64"),
+      mac = Some(s"$binary-macos"),
+      macArm = Some(s"$binary-macos-arm64")
+    )
+    val into = target.value / "astgen" / s"$tagPrefix-$version"
+    names.map { name =>
+      val file = DownloadHelper.ensureIsAvailableVerified(base, name, into / name)
+      log.debug(s"astgen ready: $file")
+      file
+    }
+  }
+}
+
+// Bundle the solidityastgen binaries the frontend staged under frontends/solidity2cpg/bin/astgen, plus the upstream
+// ones above, so that the distribution works without a network connection: AstGenRunner resolves `<stage>/bin/astgen`
+// relative to the jars.
 Universal / mappings ++= {
   val dir = (LocalProject("solidity2cpg") / baseDirectory).value / "bin" / "astgen"
   (dir ** "*").get.filter(_.isFile).map(f => f -> s"bin/astgen/${f.getName}")
 }
+Universal / mappings ++= astGenDownload.value.map(f => f -> s"bin/astgen/${f.getName}")
+
+// The frontends resolve `bin/astgen` relative to where their classes live, which in a test run is this module's
+// base directory rather than the staged distribution. Copying them there is what lets the in-process language
+// tests run; the directory is generated, and gitignored.
+lazy val astGenStage = taskKey[Unit]("Copy the astgen binaries to runner/bin/astgen for tests")
+astGenStage := DownloadHelper.stageArtifacts(astGenDownload.value, Seq(baseDirectory.value / "bin" / "astgen"))
+Test / compile := ((Test / compile).dependsOn(astGenStage)).value
 Universal / stage := ((Universal / stage).dependsOn(LocalProject("solidity2cpg") / Compile / compile)).value
 
 Compile / packageBin / packageOptions += Package.ManifestAttributes("Joern-Version" -> Versions.joern)
