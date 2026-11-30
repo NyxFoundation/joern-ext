@@ -5,7 +5,7 @@
 **Code property graphs that know your framework.**
 
 A [Joern](https://joern.io) distribution with a Solidity frontend, entry-point and taint models for
-nine languages, and one command that turns source code into a queryable, tagged CPG.
+ten languages, and one command that turns source code into a queryable, tagged CPG.
 
 [![CI](https://github.com/NyxFoundation/joern-ext/actions/workflows/ci.yml/badge.svg)](https://github.com/NyxFoundation/joern-ext/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/NyxFoundation/joern-ext?sort=semver&color=success)](https://github.com/NyxFoundation/joern-ext/releases/latest)
@@ -76,7 +76,10 @@ joern> sinks.reachableByFlows(sources).size
 res2: Int = 1
 ```
 
-The same two tag names work across all nine languages. Tag values say *why*
+Or skip the console: `joern-ext flows --cpg out/cpg.bin` writes those paths as JSON findings, each
+with the source, the dangerous call, which arguments the data reaches, and the steps between.
+
+The same two tag names work across all ten languages. Tag values say *why*
 (`solidity:public:payable`, `spring:GET /users/{id}`, `python:command:subprocess`), so a report can
 quote the reason instead of a node id.
 
@@ -171,9 +174,17 @@ download while developing the generator in
 ```bash
 joern-ext run    --in <src> --out <dir> [--language <LANG>] [--export pdg] [--with-dependencies]
 joern-ext enrich --cpg <cpg.bin> --out <dir> [--semantics my.semantics] [--export ddg]
+joern-ext flows  --cpg <cpg.bin> --out <dir> [--max-flows 500]
+joern-ext tags   --cpg <cpg.bin> [--tag SINK] [--samples 3]
 joern-ext export --cpg <cpg.bin> --out <dir> --export pdg --format dot
 joern-ext stats  --cpg <cpg.bin>
 ```
+
+`flows` is the one that answers the question: it walks every path from a `SOURCE` or an
+`ENTRY_POINT` parameter to a `SINK` argument and writes them as JSON findings. `tags` shows what the
+rules matched, with sample call sites, which is how you check them against code you know. Every
+command prints its JSON on stdout and writes it to `--out`; log lines go to stderr, so piping into
+`jq` works.
 
 | Option | What it does |
 | ------ | ------------ |
@@ -186,6 +197,7 @@ joern-ext stats  --cpg <cpg.bin>
 | `--no-name-linking` | Skip the name-based call linking |
 | `--joern-home` | Joern distribution for the languages that need one (or `$JOERN_HOME`) |
 | `--frontend-arg` | Pass anything else straight to the language frontend. Repeatable |
+| `--max-flows` | `flows`: stop after this many paths and set `truncated` (default 500) |
 
 The result is a normal Joern CPG. `importCpg("out/cpg.bin")` in any Joern console works.
 
@@ -221,9 +233,10 @@ same across languages: `sql`, `command`, `code`, `file`, `deserialize`, `ssrf`, 
 
 The same layer is where a language's **data-flow semantics** come in: sanitizers stop taint, string
 and collection operations carry it. Four files ship today, see [`semantics/`](semantics/README.md).
-Dangerous calls are deliberately absent from those files and carry the `SINK` tag instead, because
-declaring one with no mappings tells the reaching-def pass that its arguments are unused and hides
-the very flows a query is looking for.
+Dangerous calls are deliberately absent from those files and carry the `SINK` tag instead: the
+reaching-def pass treats an argument no mapping names as unused, so declaring a sink hides the very
+flows a query is looking for. That is measured, not assumed, and the numbers are in
+[`semantics/README.md`](semantics/README.md).
 
 Rules live in one readable table in
 [`SourcesAndSinks.scala`](overlays/src/main/scala/io/nyxfoundation/joernext/overlays/SourcesAndSinks.scala) —
@@ -263,6 +276,15 @@ Call resolution measures 0.94–1.00 on self-contained projects, and 0.99 once a
 libraries are checked out.
 
 Details and the CPG mapping: [`docs/solidity2cpg.md`](docs/solidity2cpg.md).
+
+### Notes on individual languages
+
+- [Why PHP stays on Joern rather than Psalm](docs/php.md), and what the low "call resolution"
+  number on a PHP project really measures.
+- [Calling joern-ext from another tool](docs/integration.md): the container contract, the
+  `flows.json` shape, and what a caller has to know about dependency intake.
+- [Upstream reports](docs/upstream/README.md): the Joern defects found while building this, with
+  reproductions, and the proposal to upstream the Solidity frontend.
 
 ## How accurate is it?
 

@@ -13,3 +13,6 @@ bench/results/*.json
 docker/joern-cli/
 *.class
 .DS_Store
+
+# Joern creates this when a script or the console imports a CPG from inside the repo.
+workspace/

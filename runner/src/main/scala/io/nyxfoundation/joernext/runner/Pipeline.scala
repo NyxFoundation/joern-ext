@@ -2,6 +2,7 @@ package io.nyxfoundation.joernext.runner
 
 import io.joern.dataflowengineoss.DefaultSemantics
 import io.joern.dataflowengineoss.layers.dataflows.*
+import io.joern.dataflowengineoss.queryengine.EngineContext
 import io.joern.dataflowengineoss.semanticsloader.{FlowSemantic, FullNameSemantics, FullNameSemanticsParser, Semantics}
 import io.joern.joerncli.{CpgBasedTool, JoernExport}
 import io.joern.joerncli.JoernExport.{Format, Representation}
@@ -63,6 +64,21 @@ object Pipeline {
           val stats = Stats.compute(cpg, languageOf(cpg))
           println(ujson.write(stats, indent = 2))
           Files.writeString(outDir.resolve("stats.json"), ujson.write(stats, indent = 2))
+        }
+        0
+      case "flows" =>
+        Using.resource(CpgBasedTool.loadFromFile(config.cpgPath)) { cpg =>
+          val language        = languageOf(cpg)
+          given EngineContext = EngineContext(semanticsFor(config, language))
+          val options         = Flows.Options(maxFlows = config.maxFlows, maxSteps = config.maxSteps)
+          val flows           = Flows.compute(cpg, language, options)
+          val json            = ujson.write(flows, indent = 2)
+          println(json)
+          Files.writeString(outDir.resolve("flows.json"), json)
+          log(
+            s"flows: ${flows("findings").num.toInt} findings from ${flows("sources").num.toInt} sources " +
+              s"and ${flows("entryPointParameters").num.toInt} entry-point parameters into ${flows("sinks").num.toInt} sinks"
+          )
         }
         0
       case "tags" =>

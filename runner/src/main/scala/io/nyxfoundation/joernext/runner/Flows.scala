@@ -1,0 +1,146 @@
+package io.nyxfoundation.joernext.runner
+
+import io.joern.dataflowengineoss.language.*
+import io.joern.dataflowengineoss.queryengine.EngineContext
+import io.shiftleft.codepropertygraph.generated.Cpg
+import io.shiftleft.codepropertygraph.generated.nodes.{AstNode, Call, CfgNode, Expression, Method}
+import io.shiftleft.semanticcpg.language.*
+
+/** The question this project exists to answer, as one command: does attacker-controlled data reach a dangerous call?
+  *
+  * Sources are the nodes tagged `SOURCE` plus the parameters of every method tagged `ENTRY_POINT`; sinks are the
+  * arguments of every call tagged `SINK`. Nothing here knows the project, the framework or the language — the overlays
+  * put the tags on, and this walks the data-flow graph between them.
+  *
+  * The output is JSON so another tool can consume it. One finding per source/sink pair, shortest path kept.
+  */
+object Flows {
+
+  final case class Options(maxFlows: Int = 500, maxSteps: Int = 40)
+
+  def compute(cpg: Cpg, language: String, options: Options)(using EngineContext): ujson.Obj = {
+    val sourceNodes = taggedCfgNodes(cpg, "SOURCE")
+    val entryParams = cpg.method.where(_.tag.nameExact("ENTRY_POINT")).parameter.l
+    val sinkCalls   = cpg.tag.nameExact("SINK").l.flatMap(_._taggedByIn.l).collect { case c: Call => c }.distinct
+
+    val paths = sinkCalls.iterator.argument
+      .reachableByFlows(sourceNodes.iterator, entryParams.iterator)
+      .take(options.maxFlows + 1)
+      .l
+
+    val truncated = paths.sizeIs > options.maxFlows
+    val findings  = paths
+      .take(options.maxFlows)
+      .flatMap(path => describe(path.elements, options))
+      .groupBy(f => (f("source")("file").str, f("source")("line").num, f("sink")("file").str, f("sink")("line").num))
+      .values
+      .map(mergeArguments)
+      .toList
+      .sortBy(f => (f("sink")("file").str, f("sink")("line").num, f("source")("line").num))
+
+    ujson.Obj(
+      "language"             -> language,
+      "joernVersion"         -> Versions.joern,
+      "joernExtVersion"      -> Versions.joernExt,
+      "sources"              -> sourceNodes.size,
+      "entryPointParameters" -> entryParams.size,
+      "sinks"                -> sinkCalls.size,
+      "findings"             -> findings.size,
+      "truncated"            -> truncated,
+      "results"              -> ujson.Arr.from(findings)
+    )
+  }
+
+  /** One finding per source and dangerous call, listing every argument the data was found to reach.
+    *
+    * A call with no declared semantics over-approximates: taint at one argument marks the others, so the same source
+    * and sink turn up once per argument. Keeping the shortest path and collecting the argument indices says the same
+    * thing without repeating itself, and the indices are what separates "reaches the query string" from "reaches the
+    * connection handle".
+    */
+  private def mergeArguments(group: List[ujson.Obj]): ujson.Obj = {
+    val shortest  = group.minBy(_("steps").arr.size)
+    val arguments = group.flatMap(_("sink")("arguments").arr.map(_.num)).distinct.sorted
+    shortest("sink")("arguments") = ujson.Arr.from(arguments.map(ujson.Num.apply))
+    shortest
+  }
+
+  private def taggedCfgNodes(cpg: Cpg, tag: String): List[CfgNode] =
+    cpg.tag.nameExact(tag).l.flatMap(_._taggedByIn.l).collect { case n: CfgNode => n }.distinct
+
+  /** A flow becomes a finding: where it starts, which dangerous call it arrives at, and the steps in between. */
+  private def describe(elements: List[AstNode], options: Options): Option[ujson.Obj] =
+    for {
+      first <- elements.headOption
+      last  <- elements.lastOption
+      sink  <- enclosingSink(last)
+    } yield {
+      val argumentIndex = last match {
+        case expression: Expression => Option(expression.argumentIndex)
+        case _                      => None
+      }
+      val category = tagValues(sink, "SINK").headOption.flatMap(categoryOf)
+      ujson.Obj(
+        "category" -> category.map(ujson.Str.apply).getOrElse(ujson.Null),
+        "source"   -> place(
+          first,
+          ujson.Obj(
+            "kind" -> (if (first.isInstanceOf[io.shiftleft.codepropertygraph.generated.nodes.MethodParameterIn])
+                         "ENTRY_POINT"
+                       else "SOURCE"),
+            "tags" -> ujson.Arr.from(sourceTags(first).map(ujson.Str.apply))
+          )
+        ),
+        "sink" -> place(
+          sink,
+          ujson.Obj(
+            "name"      -> sink.name,
+            "arguments" -> ujson.Arr.from(argumentIndex.map(i => ujson.Num(i.toDouble)).toList),
+            "tags"      -> ujson.Arr.from(tagValues(sink, "SINK").map(ujson.Str.apply))
+          )
+        ),
+        "steps" -> ujson.Arr.from(elements.take(options.maxSteps).map(node => place(node, ujson.Obj())))
+      )
+    }
+
+  /** The `SINK`-tagged call a flow's last element belongs to: the element is one of the call's arguments. */
+  private def enclosingSink(node: AstNode): Option[Call] = node match {
+    case call: Call if tagValues(call, "SINK").nonEmpty => Some(call)
+    case expression: Expression                         =>
+      expression.inCall.l.find(call => tagValues(call, "SINK").nonEmpty)
+    case _ => None
+  }
+
+  private def sourceTags(node: AstNode): List[String] = node match {
+    case parameter: io.shiftleft.codepropertygraph.generated.nodes.MethodParameterIn =>
+      tagValues(parameter.method, "ENTRY_POINT")
+    case other => tagValues(other, "SOURCE")
+  }
+
+  private def tagValues(node: AstNode, name: String): List[String] =
+    node.tag.nameExact(name).value.l
+
+  /** `<language>:<category>:<what>` — the middle field is the vulnerability class. */
+  private def categoryOf(tagValue: String): Option[String] = tagValue.split(':') match {
+    case Array(_, category, _*) => Some(category)
+    case _                      => None
+  }
+
+  private def place(node: AstNode, extra: ujson.Obj): ujson.Obj = {
+    val location = node.location
+    val base     = ujson.Obj(
+      "file"   -> location.filename,
+      "line"   -> location.lineNumber.map(n => ujson.Num(n.toDouble)).getOrElse(ujson.Null),
+      "method" -> enclosingMethod(node).map(m => ujson.Str(m.fullName)).getOrElse(ujson.Null),
+      "code"   -> node.code.replaceAll("\\s+", " ").take(200)
+    )
+    extra.value.foreach { case (key, value) => base(key) = value }
+    base
+  }
+
+  private def enclosingMethod(node: AstNode): Option[Method] = node match {
+    case method: Method   => Some(method)
+    case cfgNode: CfgNode => scala.util.Try(cfgNode.method).toOption
+    case _                => None
+  }
+}

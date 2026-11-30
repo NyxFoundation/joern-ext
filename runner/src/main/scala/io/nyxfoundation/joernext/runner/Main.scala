@@ -10,6 +10,7 @@ import java.nio.file.Paths
   *   joern-ext run    --in <src> --out <dir> [--language SOLIDITY|auto] [--semantics <file>]... [--export pdg]...
   *   joern-ext enrich --cpg <cpg.bin> [--semantics <file>]... [--export pdg]... --out <dir>
   *   joern-ext export --cpg <cpg.bin> --out <dir> --export pdg --format dot
+  *   joern-ext flows  --cpg <cpg.bin> [--out <dir>] [--max-flows <n>]
   *   joern-ext stats  --cpg <cpg.bin> [--out <dir>]
   * }}}
   */
@@ -33,7 +34,9 @@ object Main {
     tagName: Option[String] = None,
     samples: Int = 3,
     withDependencies: Boolean = false,
-    dependenciesPath: Option[String] = None
+    dependenciesPath: Option[String] = None,
+    maxFlows: Int = 500,
+    maxSteps: Int = 40
   )
 
   private val parser: OParser[Unit, Config] = {
@@ -113,13 +116,28 @@ object Main {
             .text("only this tag: ENTRY_POINT, SOURCE, SINK, CALL_LINKED_BY_NAME, ..."),
           opt[Int]("samples").action((x, c) => c.copy(samples = x)).text("sample sites per tag value (default 3)")
         ),
+      cmd("flows")
+        .action((_, c) => c.copy(command = "flows"))
+        .text("find the flows from SOURCE and ENTRY_POINT to SINK in an enriched cpg.bin, as JSON")
+        .children(
+          (Seq(
+            opt[String]("cpg").required().action((x, c) => c.copy(cpgPath = x)),
+            opt[Int]("max-flows")
+              .action((x, c) => c.copy(maxFlows = x))
+              .text("stop after this many flows and report truncated (default 500)"),
+            opt[Int]("max-steps")
+              .action((x, c) => c.copy(maxSteps = x))
+              .text("max path steps kept per finding (default 40)")
+          ) ++ common)*
+        ),
       cmd("stats")
         .action((_, c) => c.copy(command = "stats"))
         .text("print the stats of a cpg.bin as JSON")
         .children((Seq(opt[String]("cpg").required().action((x, c) => c.copy(cpgPath = x))) ++ common)*),
       help("help"),
       checkConfig(c =>
-        if (c.command.isEmpty) failure("a command is required: run | enrich | export | stats") else success
+        if (c.command.isEmpty) failure("a command is required: run | enrich | export | flows | tags | stats")
+        else success
       )
     )
   }

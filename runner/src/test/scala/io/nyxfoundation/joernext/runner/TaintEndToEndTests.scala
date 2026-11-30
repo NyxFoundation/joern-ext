@@ -102,6 +102,53 @@ class TaintEndToEndTests extends AnyWordSpec with Matchers {
     }
   }
 
+  "the flows command" should {
+    "report the vulnerable call as a finding, and say which argument the data arrives at" in {
+      val ran = withProject(
+        "PHP",
+        Map(
+          "vuln.php" -> """<?php
+              |function lookup($conn) {
+              |  $id = $_GET['id'];
+              |  mysqli_query($conn, "SELECT * FROM users WHERE id = '" . $id . "'");
+              |}
+              |""".stripMargin,
+          "safe.php" -> """<?php
+              |function search($conn) {
+              |  $name = $_GET['name'];
+              |  $clean = mysqli_real_escape_string($conn, $name);
+              |  mysqli_query($conn, "SELECT * FROM users WHERE name = '" . $clean . "'");
+              |}
+              |""".stripMargin
+        )
+      ) { (cpg, semantics) =>
+        given EngineContext = EngineContext(semantics)
+        val report          = Flows.compute(cpg, "PHP", Flows.Options())
+        val results         = report("results").arr.toList
+
+        report("sinks").num should be > 0.0
+        results should not be empty
+
+        val sqlFindings = results.filter(_("sink")("name").str == "mysqli_query")
+        withClue(s"findings: ${results.map(f => f("sink")("file").str -> f("sink")("line").num)} ") {
+          sqlFindings.map(_("sink")("file").str).distinct should contain only "vuln.php"
+        }
+        every(sqlFindings.map(_("category").str)) shouldBe "sql"
+        every(sqlFindings.map(_("steps").arr.size)) should be > 1
+        every(sqlFindings.map(_("source")("kind").str)) shouldBe "SOURCE"
+        every(sqlFindings.flatMap(_("source")("tags").arr.map(_.str))) shouldBe "php:request:superglobal"
+
+        // One finding per source and call, listing the arguments the data reached. The query string is argument 2
+        // of mysqli_query; argument 1 is the connection, which the engine also marks because an undeclared call
+        // over-approximates. Reporting both indices is what lets a consumer keep the first and drop the second.
+        val arguments = sqlFindings.flatMap(_("sink")("arguments").arr.map(_.num))
+        withClue(s"arguments reached: $arguments ") { arguments should contain(2.0) }
+        sqlFindings should have size 1
+      }
+      if (!ran) info("skipped: JOERN_HOME not set")
+    }
+  }
+
   "Solidity" should {
     "carry an entry point's parameter into a low-level call" in {
       val ran = withProject(

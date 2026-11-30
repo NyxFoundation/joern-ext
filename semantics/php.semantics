@@ -113,12 +113,25 @@
 "end" 1->-1
 "iterator_to_array" 1->-1
 
-# NOTE: sinks are deliberately NOT declared here.
+# NOTE: sinks are deliberately NOT declared here. This was measured, not assumed.
 #
-# Joern's reaching-def pass consults the semantics to decide which arguments of a call are used. An
-# entry with no mappings tells it "nothing flows through this call", and it then drops the data-flow
-# edges *into* the arguments as well, so a query can no longer see taint arrive at the call. Measured
-# on a two-file PHP project: declaring `mysqli_query` cut flows into its arguments from 14 to 2.
+# Joern's reaching-def pass consults the semantics to decide which arguments of a call are used, and
+# an argument that no mapping names is treated as unused: the data-flow edges *into* it are dropped,
+# so a query can no longer see taint arrive there. Two consequences, both measured on DVWA (162 PHP
+# files) with `joern-ext flows`:
 #
-# Dangerous calls are marked with the SINK tag instead (overlays/.../SourcesAndSinks.scala), which is
-# what a reachability query starts from and costs the data-flow engine nothing.
+#   no entry at all                     111 findings, none lost, but a dangerous call
+#                                       over-approximates as a passthrough, which produced 3 flows
+#                                       that only reach a later call through its connection handle
+#   an entry with no mappings             0 flows into the call's arguments — the sink disappears
+#   an entry naming some arguments      104 findings: 5 real ones lost at once, because
+#                                       `file_get_contents($url, false, $context)` carries the
+#                                       attacker's data in argument 3, not argument 1. Correcting
+#                                       that argument moved the loss elsewhere rather than removing
+#                                       it: 109 findings, 13 still missing against no entry at all.
+#
+# Three false positives out of 111 is a far better trade than any number of silent false negatives in
+# a security tool, so dangerous calls are marked with the SINK tag instead
+# (overlays/.../SourcesAndSinks.scala). That is what a reachability query starts from, it costs the
+# data-flow engine nothing, and `joern-ext flows` reports which arguments a flow arrived at so a
+# consumer can discard the ones that land on a handle rather than on a query or a command.

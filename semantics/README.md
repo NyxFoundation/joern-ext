@@ -45,15 +45,32 @@ that differ per call site, so an exact name is only useful for a language's buil
 These files describe sanitizers and value-carrying helpers. They deliberately say nothing about
 dangerous calls such as `mysqli_query` or `eval`, because declaring one makes it *harder* to find.
 
-An entry with no mappings means "nothing flows through this call". Joern's reaching-def pass reads
-that as "no argument of this call is used", and drops the data-flow edges **into** the arguments as
-well, so a query can no longer see taint arrive. Measured on a two-file PHP project, declaring
-`mysqli_query` cut flows into its arguments from 14 to 2.
+The reaching-def pass treats **an argument that no mapping names as unused**, and drops the data-flow
+edges into it. So an entry with no mappings deletes the sink entirely, and an entry that names the
+wrong argument deletes the flows you were looking for.
 
-Dangerous calls are marked with the `SINK` tag instead, in
+Measured on DVWA (162 PHP files) with `joern-ext flows`:
+
+| `mysqli_query`, `file_get_contents`, ... declared as | findings |
+| --- | --- |
+| not declared at all | 111 |
+| an entry with no mappings | the call's arguments become unreachable; the sink disappears |
+| entries naming the argument that looked dangerous | 104, of which 5 were real and lost |
+| the same entries after correcting one argument index | 109, still 13 short |
+
+The 5 that vanished first were `file_get_contents($url, false, $context)`, where the attacker's data
+is in argument 3 and the obvious declaration names argument 1. Correcting it moved the loss rather
+than removing it.
+
+Not declaring them costs 3 false positives out of 111: a dangerous call then over-approximates as a
+passthrough, so taint can leak through a shared connection handle into a later call. Three visible
+false positives beat any number of silent false negatives, so dangerous calls are marked with the
+`SINK` tag instead, in
 [`SourcesAndSinks.scala`](../overlays/src/main/scala/io/nyxfoundation/joernext/overlays/SourcesAndSinks.scala).
-That is what a reachability query starts from, and it costs the data-flow engine nothing. The same
-applies to a sanitizer that is also a sink: declare it here only for the taint it stops.
+`joern-ext flows` reports which arguments each flow arrived at, so a consumer can discard the ones
+that land on a handle rather than on a query or a command.
+
+The same applies to a sanitizer that is also a sink: declare it here only for the taint it stops.
 
 ## Finding the names a frontend uses
 

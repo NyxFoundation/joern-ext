@@ -1,0 +1,13 @@
+<!-- Joern's passes log at INFO. Those lines belong on stderr, so that a command's JSON on stdout can
+     be piped straight into jq or read by another tool. -->
+<configuration>
+  <appender name="STDERR" class="ch.qos.logback.core.ConsoleAppender">
+    <target>System.err</target>
+    <encoder>
+      <pattern>[%-5level] %msg%n</pattern>
+    </encoder>
+  </appender>
+  <root level="INFO">
+    <appender-ref ref="STDERR"/>
+  </root>
+</configuration>
