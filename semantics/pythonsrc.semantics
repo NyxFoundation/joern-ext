@@ -40,22 +40,12 @@
 ".*django.*request.*\.(GET|POST|FILES|COOKIES|META|body|data)\..*$" 0->-1
 ".*fastapi.*\.(Query|Path|Body|Form|Header|Cookie|File)$" PASSTHROUGH
 
-# --- sinks: the flow reaches the argument, nothing useful flows out -------------------------------
-".*os\.py:<module>\.(system|popen|execl|execle|execlp|execv|execve|execvp|execvpe|spawnl|spawnv|remove|unlink|rename|rmdir|makedirs|chmod|chown)$"
-".*subprocess\.py:<module>\.(Popen|call|check_call|check_output|run|getoutput|getstatusoutput)$"
-".*__builtin\.(eval|exec|compile|__import__|open|input)$"
-".*importlib.*\.import_module$"
-".*pickle\.py:<module>\.(loads|load)$"
-".*(cPickle|dill|jsonpickle|marshal)\.py:<module>\.(loads|load)$"
-".*yaml\.py:<module>\.(load|unsafe_load|full_load)$"
-".*shutil\.py:<module>\.(rmtree|copy|copyfile|move|make_archive|unpack_archive)$"
-".*sqlite3\.py:<module>.*\.(execute|executemany|executescript)$"
-".*(psycopg2|pymysql|MySQLdb|pyodbc)\.py:<module>.*\.(execute|executemany)$"
-".*django.*\.(raw|extra|RawSQL)$"
-".*sqlalchemy.*\.(text|execute|exec_driver_sql)$"
-".*requests\.py:<module>\.(get|post|put|delete|head|patch|request|Session)$"
-".*urllib.*\.urlopen$"
-".*(httpx|aiohttp)\.py:<module>\..*$"
-".*flask\.py:<module>\.(render_template_string|send_file|send_from_directory|redirect|make_response)$"
-".*django.*\.(HttpResponse|HttpResponseRedirect|redirect|mark_safe|render_to_string)$"
-".*jinja2.*\.(from_string|Template)$"
+# NOTE: sinks are deliberately NOT declared here.
+#
+# Joern's reaching-def pass consults the semantics to decide which arguments of a call are used. An
+# entry with no mappings tells it "nothing flows through this call", and it then drops the data-flow
+# edges *into* the arguments as well, so a query can no longer see taint arrive at the call. Measured
+# on a two-file PHP project: declaring `mysqli_query` cut flows into its arguments from 14 to 2.
+#
+# Dangerous calls are marked with the SINK tag instead (overlays/.../SourcesAndSinks.scala), which is
+# what a reachability query starts from and costs the data-flow engine nothing.

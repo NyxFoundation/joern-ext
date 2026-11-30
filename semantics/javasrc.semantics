@@ -41,24 +41,12 @@
 "^jakarta\.servlet\.http\.Cookie\.get(Value|Name):.*$" 0->-1
 "^javax\.servlet\.http\.Cookie\.get(Value|Name):.*$" 0->-1
 
-# --- sinks: the flow reaches the argument, nothing useful flows out -------------------------------
-"^java\.sql\.(Statement|PreparedStatement|CallableStatement)\.(executeQuery|executeUpdate|execute|executeLargeUpdate|addBatch):.*$"
-"^java\.sql\.Connection\.(prepareStatement|prepareCall|nativeSQL):.*$"
-"^org\.springframework\.jdbc\.core\.JdbcTemplate\.(query|queryForObject|queryForList|queryForMap|queryForRowSet|update|execute|batchUpdate):.*$"
-"^jakarta\.persistence\.EntityManager\.(createQuery|createNativeQuery):.*$"
-"^javax\.persistence\.EntityManager\.(createQuery|createNativeQuery):.*$"
-"^org\.hibernate\.Session\.(createQuery|createSQLQuery|createNativeQuery):.*$"
-"^java\.lang\.Runtime\.exec:.*$"
-"^java\.lang\.ProcessBuilder\.(<init>|command|start):.*$"
-"^java\.lang\.reflect\.Method\.invoke:.*$"
-"^java\.lang\.Class\.(forName|newInstance|getMethod|getDeclaredMethod):.*$"
-"^java\.io\.ObjectInputStream\.(readObject|readUnshared):.*$"
-"^java\.io\.(File|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile)\.<init>:.*$"
-"^java\.nio\.file\.(Files|Paths)\.(get|newInputStream|newOutputStream|readAllBytes|readString|write|delete|deleteIfExists|copy|move):.*$"
-"^jakarta\.servlet\.http\.HttpServletResponse\.(sendRedirect|setHeader|addHeader|addCookie):.*$"
-"^javax\.servlet\.http\.HttpServletResponse\.(sendRedirect|setHeader|addHeader|addCookie):.*$"
-"^java\.io\.(PrintWriter|PrintStream)\.(print|println|write|append|format|printf):.*$"
-"^java\.net\.URL\.(<init>|openConnection|openStream):.*$"
-"^org\.springframework\.web\.client\.RestTemplate\.(getForObject|getForEntity|postForObject|postForEntity|exchange|execute):.*$"
-"^javax\.naming\.directory\.DirContext\.search:.*$"
-"^javax\.xml\.parsers\.(DocumentBuilder|SAXParser)\.parse:.*$"
+# NOTE: sinks are deliberately NOT declared here.
+#
+# Joern's reaching-def pass consults the semantics to decide which arguments of a call are used. An
+# entry with no mappings tells it "nothing flows through this call", and it then drops the data-flow
+# edges *into* the arguments as well, so a query can no longer see taint arrive at the call. Measured
+# on a two-file PHP project: declaring `mysqli_query` cut flows into its arguments from 14 to 2.
+#
+# Dangerous calls are marked with the SINK tag instead (overlays/.../SourcesAndSinks.scala), which is
+# what a reachability query starts from and costs the data-flow engine nothing.

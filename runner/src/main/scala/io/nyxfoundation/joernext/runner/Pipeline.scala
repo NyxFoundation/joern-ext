@@ -294,6 +294,8 @@ object Pipeline {
     * (`java.sql.Statement.executeQuery:java.sql.ResultSet(java.lang.String)`), so an exact name is rarely what one
     * wants outside the built-ins of a language.
     */
+  private[runner] def semanticsOf(config: Main.Config, language: String): Semantics = semanticsFor(config, language)
+
   private def semanticsFor(config: Main.Config, language: String): Semantics = {
     val parser  = new FullNameSemanticsParser()
     val bundled = bundledSemantics(language).map(text => parser.parse(normalizeSemantics(text))).getOrElse(Nil)

@@ -30,6 +30,11 @@ object SourcesAndSinks {
   /** parameters of entry points whose type matches (axum `Query<..>`, Spring `@RequestParam`) */
   final case class ParameterRule(category: String, what: String, typePattern: Regex) extends Rule
 
+  /** calls whose source text matches, for reads such as `$_GET["id"]` that are an index access rather than a name. The
+    * read expression, not the bare identifier, is what carries the value onward, so it is the usable source.
+    */
+  final case class CodeRule(category: String, what: String, pattern: Regex) extends Rule
+
   final case class LanguageRules(languages: Set[String], prefix: String, sources: List[Rule], sinks: List[Rule])
 
   private def r(p: String): Regex = p.r
@@ -39,6 +44,8 @@ object SourcesAndSinks {
     "php",
     sources = List(
       IdentifierRule("request", "superglobal", Set("_GET", "_POST", "_REQUEST", "_COOKIE", "_FILES", "_SERVER")),
+      // `$_GET["id"]`: the index access is the node the value flows out of
+      CodeRule("request", "superglobal", r("""^\$_(GET|POST|REQUEST|COOKIE|FILES|SERVER)\[""")),
       MemberRule(
         "request",
         "laravel-request",
@@ -829,6 +836,8 @@ class SourceSinkTagPass(cpg: Cpg) extends CpgPass(cpg) {
               parts.length >= 2 && members.contains(parts.last) && receivers.contains(parts.dropRight(1).mkString("."))
             }
             .foreach(tag(_, tagName, rule))
+        case CodeRule(_, _, pattern) =>
+          calls.filter(c => pattern.findFirstIn(c.code).isDefined).foreach(tag(_, tagName, rule))
         case ParameterRule(_, _, typePattern) =>
           parameters
             .filter(p => typePattern.matches(p.typeFullName) || typePattern.matches(p.code))

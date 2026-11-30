@@ -220,8 +220,10 @@ same across languages: `sql`, `command`, `code`, `file`, `deserialize`, `ssrf`, 
 `<language>:<category>:<what>`, e.g. `php:request:superglobal`, `java:sql:jdbc`.
 
 The same layer is where a language's **data-flow semantics** come in: sanitizers stop taint, string
-and collection operations carry it, sinks end it. Four files ship today, see
-[`semantics/`](semantics/README.md).
+and collection operations carry it. Four files ship today, see [`semantics/`](semantics/README.md).
+Dangerous calls are deliberately absent from those files and carry the `SINK` tag instead, because
+declaring one with no mappings tells the reaching-def pass that its arguments are unused and hides
+the very flows a query is looking for.
 
 Rules live in one readable table in
 [`SourcesAndSinks.scala`](overlays/src/main/scala/io/nyxfoundation/joernext/overlays/SourcesAndSinks.scala) —

@@ -29,8 +29,6 @@
 "<builtin>.assert"
 "<builtin>.revert"
 "<builtin>.throw"
-"<builtin>.selfdestruct"
-"<builtin>.suicide"
 
 # Low-level calls: calldata reaches the (success, returndata) tuple, the receiver is left as is
 "<builtin>.address.call" 0->0 1->-1
@@ -78,3 +76,13 @@
 "<yul>.delegatecall" 2->-1 4->-1
 "<yul>.call" 2->-1 5->-1
 "<yul>.staticcall" 2->-1 4->-1
+
+# NOTE: sinks are deliberately NOT declared here.
+#
+# Joern's reaching-def pass consults the semantics to decide which arguments of a call are used. An
+# entry with no mappings tells it "nothing flows through this call", and it then drops the data-flow
+# edges *into* the arguments as well, so a query can no longer see taint arrive at the call. Measured
+# on a two-file PHP project: declaring `mysqli_query` cut flows into its arguments from 14 to 2.
+#
+# Dangerous calls are marked with the SINK tag instead (overlays/.../SourcesAndSinks.scala), which is
+# what a reachability query starts from and costs the data-flow engine nothing.

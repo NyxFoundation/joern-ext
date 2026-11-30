@@ -25,7 +25,12 @@ jobs:
       - name: PHP interpreter for php2cpg
         run: php --version
       - name: Compile and test
-        run: sbt -batch scalafmtCheckAll test
+        run: |
+          # the end-to-end taint test builds a Solidity CPG from the runner's test JVM, which does not
+          # resolve the frontend's own astgen directory
+          sbt -batch solidity2cpg/compile
+          export SOLIDITY_ASTGEN_BIN="$PWD/frontends/solidity2cpg/bin/astgen/solidityastgen-linux"
+          sbt -batch scalafmtCheckAll test
       - name: Stage the runner
         run: sbt -batch runner/stage
       - name: Smoke test the runner on the test fixtures
