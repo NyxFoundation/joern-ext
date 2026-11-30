@@ -52,9 +52,41 @@ object Flows {
       "sinks"                -> sinkCalls.size,
       "findings"             -> findings.size,
       "truncated"            -> truncated,
+      "note"                 -> note(findings.size, sourceNodes.size, entryParams.size, sinkCalls.size),
       "results"              -> ujson.Arr.from(findings)
     )
   }
+
+  /** An empty result has three different meanings and only one of them is informative. Saying which costs a line and
+    * stops a caller reading "no findings" as "no problem".
+    */
+  private[runner] def note(findings: Int, sources: Int, entryParams: Int, sinks: Int): ujson.Value =
+    if (findings > 0) ujson.Null
+    else if (sources == 0 && entryParams == 0 && sinks == 0)
+      ujson.Str(
+        "nothing was tagged in this project: no source, no entry point and no sink. No reachability question could " +
+          "be asked, so this result says nothing about the code."
+      )
+    else if (sources == 0 && entryParams == 0)
+      ujson.Str(
+        s"$sinks dangerous calls were found but no source or entry point was, so there was nowhere for a flow to " +
+          "start. This result says nothing about the code; it usually means no framework model matched."
+      )
+    else if (sinks == 0)
+      ujson.Str(
+        s"${sources + entryParams} possible flow starts were found but no dangerous call was, so there was nowhere " +
+          "for a flow to end. This result says nothing about the code."
+      )
+    else if (sources == 0)
+      ujson.Str(
+        s"no flow was found from $entryParams entry-point parameters into $sinks dangerous calls. No specific " +
+          "source read was recognised, so this is weaker than it looks: treat it as 'nothing obvious', not 'clean'."
+      )
+    else
+      ujson.Str(
+        s"no flow was found from $sources sources and $entryParams entry-point parameters into $sinks dangerous " +
+          "calls. Dependencies are not analysed, so a flow that only exists through library code is not visible here."
+      )
 
   /** One finding per source and dangerous call, listing every argument the data was found to reach.
     *

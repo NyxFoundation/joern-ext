@@ -81,6 +81,18 @@ Fields worth knowing:
   a framework model identified as externally reachable. The second is the weaker signal: it says the
   value *can* be attacker-controlled, not that it is.
 - **`truncated`** means `--max-flows` was hit and the list is partial. Raise it or narrow the input.
+- **`note`** is present only when there are no findings, and it says *which* kind of empty result this
+  is. They are not equivalent, and only one of them is informative:
+
+  | situation | what it means |
+  | --- | --- |
+  | nothing tagged at all | no question could be asked; the result says nothing about the code |
+  | sinks but no source or entry point | nowhere for a flow to start, usually no framework model matched |
+  | sources but no sink | nowhere for a flow to end |
+  | entry points but no tagged source | a search ran, but no specific input read was recognised: "nothing obvious", not "clean" |
+  | sources, entry points and sinks, no flow | the only genuinely informative empty result, and still subject to the dependency caveat below |
+
+  Never report an empty `results` as "no vulnerabilities" without reading this field.
 - `results` are deduplicated per source location, sink location and sink argument, keeping the
   shortest path.
 

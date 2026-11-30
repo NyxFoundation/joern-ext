@@ -86,7 +86,9 @@ res2: Int = 1
 ```
 
 Or skip the console: `joern-ext flows --cpg out/cpg.bin` writes those paths as JSON findings, each
-with the source, the dangerous call, which arguments the data reaches, and the steps between.
+with the source, the dangerous call, which arguments the data reaches, and the steps between. When it
+finds nothing it says which kind of nothing, because "no source was tagged" and "no flow was found"
+are different answers and only one of them is about your code.
 
 The same two tag names work across all ten languages. Tag values say *why*
 (`solidity:public:payable`, `spring:GET /users/{id}`, `python:command:subprocess`), so a report can
