@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Joern's passes log at INFO through log4j2, whose default console appender writes to stdout. Those
+     lines belong on stderr, so that a command's JSON on stdout can be piped straight into jq or read
+     by another tool. -->
+<Configuration status="WARN">
+  <Appenders>
+    <Console name="Stderr" target="SYSTEM_ERR">
+      <PatternLayout pattern="[%-5level] %msg%n"/>
+    </Console>
+  </Appenders>
+  <Loggers>
+    <Root level="info">
+      <AppenderRef ref="Stderr"/>
+    </Root>
+  </Loggers>
+</Configuration>

@@ -32,11 +32,11 @@ object Flows {
     val findings  = paths
       .take(options.maxFlows)
       .flatMap(path => describe(path.elements, options))
-      .groupBy(f => (f("source")("file").str, f("source")("line").num, f("sink")("file").str, f("sink")("line").num))
+      .groupBy(f => (f("source")("file").str, lineOf(f("source")), f("sink")("file").str, lineOf(f("sink"))))
       .values
       .map(mergeArguments)
       .toList
-      .sortBy(f => (f("sink")("file").str, f("sink")("line").num, f("source")("line").num))
+      .sortBy(f => (f("sink")("file").str, lineOf(f("sink")), lineOf(f("source"))))
 
     ujson.Obj(
       "language"             -> language,
@@ -64,6 +64,9 @@ object Flows {
     shortest("sink")("arguments") = ujson.Arr.from(arguments.map(ujson.Num.apply))
     shortest
   }
+
+  /** A frontend leaves `lineNumber` empty on nodes it synthesised, so a place can carry a null line. */
+  private def lineOf(place: ujson.Value): Double = place("line").numOpt.getOrElse(-1.0)
 
   private def taggedCfgNodes(cpg: Cpg, tag: String): List[CfgNode] =
     cpg.tag.nameExact(tag).l.flatMap(_._taggedByIn.l).collect { case n: CfgNode => n }.distinct

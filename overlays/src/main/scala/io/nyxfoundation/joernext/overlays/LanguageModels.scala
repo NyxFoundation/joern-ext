@@ -60,7 +60,11 @@ private[overlays] object ModelSupport {
   /** property name -> functions assigned to a property of that name anywhere in the CPG */
   def functionsAssignedToProperties(cpg: Cpg): Map[String, List[Method]] = propertyIndex.synchronized {
     Option(propertyIndex.get(cpg)).getOrElse {
-      val index = cpg.assignment.l
+      // methods by full name, built once: looking each one up with `cpg.method.fullNameExact` inside the loop below
+      // scans every method in the graph per assignment, which is quadratic and becomes the slowest thing in the run
+      // as soon as a project's dependencies are in the CPG
+      val methodsByFullName = cpg.method.l.groupBy(_.fullName)
+      val index             = cpg.assignment.l
         .flatMap { assignment =>
           val target = assignment.argument.find(_.argumentIndex == 1)
           val source = assignment.argument.find(_.argumentIndex == 2)
@@ -68,7 +72,7 @@ private[overlays] object ModelSupport {
             case (Some(access: Call), Some(ref: MethodRef)) if access.name == "<operator>.fieldAccess" =>
               access.argument.l
                 .collectFirst { case f: io.shiftleft.codepropertygraph.generated.nodes.FieldIdentifier =>
-                  cpg.method.fullNameExact(ref.methodFullName).l.map(m => f.canonicalName -> m)
+                  methodsByFullName.getOrElse(ref.methodFullName, Nil).map(m => f.canonicalName -> m)
                 }
                 .getOrElse(Nil)
             case _ => Nil

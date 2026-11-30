@@ -51,3 +51,8 @@ jobs:
           test -f /tmp/smoke/out/stats.json
           cat /tmp/smoke/out/stats.json
           ls /tmp/smoke/out/export/pdg | head
+      - name: Smoke test the flows command
+        run: |
+          # stdout must be valid JSON on its own: the logs belong on stderr
+          runner/target/universal/stage/bin/joern-ext flows --cpg /tmp/smoke/out/cpg.bin --out /tmp/smoke/out | jq -e '.findings >= 1'
+          jq -e '.results[0].sink.arguments | length >= 1' /tmp/smoke/out/flows.json

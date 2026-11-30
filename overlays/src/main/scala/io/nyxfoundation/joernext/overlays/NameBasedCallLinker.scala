@@ -126,26 +126,36 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
     val typeDecls     = cpg.typeDecl.filterNot(_.isExternal).l
     val typeByFull    = typeDecls.map(t => t.fullName -> t).toMap
     val typeByName    = typeDecls.groupBy(_.name)
-    def chain(fullName: String, seen: Set[String] = Set.empty): List[String] =
+    // The inheritance closure of a type does not change while the pass runs, and the same receiver types recur on
+    // thousands of calls. Without this cache the closure is walked once per call site, which dominates the pass on a
+    // CPG that contains a project's dependencies.
+    val chainCache = scala.collection.mutable.HashMap.empty[String, List[String]]
+    def chainUncached(fullName: String, seen: Set[String]): List[String] =
       if (seen.contains(fullName)) Nil
       else
         fullName :: typeByFull.get(fullName).toList.flatMap(_.inheritsFromTypeFullName.l).flatMap { parent =>
           val resolved =
             if (typeByFull.contains(parent)) List(parent)
             else typeByName.getOrElse(parent.split("[.:]").last.stripSuffix("<class>"), Nil).map(_.fullName)
-          resolved.flatMap(chain(_, seen + fullName))
+          resolved.flatMap(chainUncached(_, seen + fullName))
         }
+    def chain(fullName: String): List[String] =
+      chainCache.getOrElseUpdate(fullName, chainUncached(fullName, Set.empty))
     def receiverTypes(call: Call): List[String] = call.argument.find(_.argumentIndex == 0).toList.flatMap { r =>
       val declared = Option(r.property(Properties.TypeFullName)).filter(t => t.nonEmpty && t != Defines.Any)
       val hints    = Option(r.property(Properties.DynamicTypeHintFullName)).toList.flatten
       (declared.toList ++ hints).map(_.stripSuffix("<class>")).distinct
     }
+    // methods of a type, and of everything it inherits from, indexed by name: the same receiver type is asked about
+    // once per call site, so the per-type index is built once and reused
+    val methodsByTypeAndName = scala.collection.mutable.HashMap.empty[String, Map[String, List[Method]]]
+    def methodsOf(typeFullName: String): Map[String, List[Method]] =
+      methodsByTypeAndName.getOrElseUpdate(
+        typeFullName,
+        chain(typeFullName).flatMap(methodsByType.getOrElse(_, Nil)).groupBy(_.name)
+      )
     def byReceiverType(call: Call): List[Method] =
-      receiverTypes(call)
-        .flatMap(chain(_))
-        .flatMap(methodsByType.getOrElse(_, Nil))
-        .filter(_.name == call.name)
-        .distinct
+      receiverTypes(call).flatMap(methodsOf(_).getOrElse(call.name, Nil)).distinct
 
     def link(call: Call, method: Method, tagName: String): Unit = {
       diffGraph.setNodeProperty(call, PropertyNames.MethodFullName, method.fullName)

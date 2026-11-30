@@ -26,6 +26,7 @@ Metrics (see `runner/.../Stats.scala`):
 | `unknownNodes` | constructs the frontend could not lower |
 | `entryPoints` | methods tagged `ENTRY_POINT` by the framework models |
 | `sources`, `sinks` | nodes tagged `SOURCE` / `SINK` by the per-language taint rules |
+| `findings` | what `joern-ext flows` reports: paths from a source or an entry-point parameter to a sink argument. The number the whole pipeline exists to produce |
 
 Rules:
 
@@ -35,25 +36,26 @@ Rules:
   are placeholders to be replaced with a tag once a baseline is recorded.
 - `results/*.json` are not committed; summarise them in this file or a report.
 
-## Baseline (2026-11-29, Joern 4.0.695, joern-ext 0.7.0, no dependency download)
+## Baseline (2026-11-30, Joern 4.0.695, joern-ext 0.9.0, no dependency download)
 
-| project | language | files | methods | calls | call resolution | named | type recovery | linked by name | entry points | sources | sinks | sec |
-| ------- | -------- | ----: | ------: | ----: | --------------: | ----: | ------------: | -------------: | -----------: | ------: | ----: | --: |
-| openzeppelin-contracts v5.1.0 | SOLIDITY | 152 | 1634 | 3708 | 0.94 | 0.99 | 0.94 | 8 | 296 | 47 | 108 | 5 |
-| solmate v7 | SOLIDITY | 23 | 195 | 484 | 1.00 | 1.00 | 0.92 | 0 | 85 | 81 | 39 | 3 |
-| uniswap-v2-core v1.0.1 | SOLIDITY | 12 | 132 | 136 | 0.99 | 0.99 | 0.94 | 9 | 35 | 16 | 3 | 2 |
-| damn-vulnerable-defi v4.1.0 | SOLIDITY | 53 | 711 | 675 | 0.74 | 0.75 | 0.88 | 14 | 229 | 169 | 147 | 4 |
-| railsgoat main | RUBYSRC | 97 | 390 | 814 | 0.11 | 0.70 | 0.55 | 0 | 68 | 106 | 105 | 7 |
-| pygoat v3.0.0 | PYTHONSRC | 114 | 854 | 2605 | 0.12 | 0.85 | 0.63 | 3 | 194 | 175 | 106 | 3 |
-| fastapi-template 0.12.0 | PYTHONSRC | 28 | 165 | 497 | 0.04 | 0.98 | 0.77 | 0 | 23 | 0 | 23 | 3 |
-| webgoat v2023.8 | JAVASRC | 257 | 1363 | 4215 | 0.44 | 0.78 | 0.98 | 54 | 180 | 234 | 134 | 20 |
-| nodegoat v1.4 | JSSRC | 19 | 117 | 261 | 0.08 | 0.66 | 0.47 | 18 | 20 | 28 | 46 | 3 |
-| webgoat.net master | CSHARPSRC | 85 | 403 | 1776 | 0.18 | 0.62 | 0.89 | 28 | 90 | 19 | 171 | 10 |
-| rustlings v6.5.0 | RUST | 24 | 332 | 1833 | 0.19 | 0.99 | 0.98 | 0 | 0 | 0 | 85 | 8 |
-| axum-examples axum-v0.8.9 | RUST | 60 | 545 | 7239 | 0.02 | 0.99 | 0.99 | 0 | 100 | 78 | 13 | 19 |
-| actix-examples main | RUST | 16 | 84 | 547 | 0.04 | 0.99 | 1.00 | 0 | 17 | 0 | 9 | 20 |
-| dvwa 2.5 | PHP | 162 | 343 | 3310 | 0.20 | 0.97 | 0.69 | 4 | 90 | 291 | 466 | 5 |
-| laravel-skeleton v13.11.0 | PHP | 25 | 58 | 447 | 0.01 | 1.00 | 0.98 | 0 | 1 | 0 | 4 | 3 |
+| project | language | files | methods | calls | call resolution | named | type recovery | linked by name | entry points | sources | sinks | findings | sec |
+| ------- | -------- | ----: | ------: | ----: | --------------: | ----: | ------------: | -------------: | -----------: | ------: | ----: | -------: | --: |
+| openzeppelin-contracts v5.1.0 | SOLIDITY | 152 | 1634 | 3708 | 0.94 | 0.99 | 0.94 | 8 | 296 | 47 | 26 | 49 | 5 |
+| solmate v7 | SOLIDITY | 23 | 195 | 484 | 1.00 | 1.00 | 0.92 | 0 | 85 | 81 | 7 | 4 | 3 |
+| uniswap-v2-core v1.0.1 | SOLIDITY | 12 | 132 | 136 | 0.99 | 0.99 | 0.94 | 9 | 35 | 16 | 2 | 4 | 2 |
+| damn-vulnerable-defi v4.1.0 | SOLIDITY | 53 | 711 | 675 | 0.74 | 0.75 | 0.88 | 14 | 229 | 169 | 6 | 5 | 3 |
+| railsgoat main | RUBYSRC | 97 | 390 | 814 | 0.11 | 0.70 | 0.55 | 0 | 47 | 106 | 105 | 66 | 6 |
+| pygoat v3.0.0 | PYTHONSRC | 114 | 854 | 2605 | 0.12 | 0.85 | 0.63 | 3 | 194 | 175 | 106 | 22 | 4 |
+| fastapi-template 0.12.0 | PYTHONSRC | 28 | 165 | 497 | 0.04 | 0.98 | 0.77 | 0 | 23 | 0 | 23 | 7 | 2 |
+| webgoat v2023.8 | JAVASRC | 257 | 1363 | 4215 | 0.44 | 0.78 | 0.98 | 54 | 180 | 234 | 114 | 81 | 21 |
+| nodegoat v1.4 | JSSRC | 19 | 117 | 261 | 0.08 | 0.66 | 0.47 | 18 | 20 | 28 | 46 | 109 | 3 |
+| webgoat.net main | CSHARPSRC | 85 | 403 | 1776 | 0.18 | 0.62 | 0.89 | 28 | 90 | 19 | 171 | 29 | 9 |
+| rustlings v6.5.0 | RUST | 24 | 332 | 1833 | 0.19 | 0.99 | 0.98 | 0 | 0 | 0 | 86 | 0 | 8 |
+| axum-examples axum-v0.8.9 | RUST | 60 | 545 | 7239 | 0.02 | 0.99 | 0.99 | 0 | 100 | 78 | 13 | 9 | 18 |
+| actix-examples main | RUST | 16 | 84 | 547 | 0.04 | 0.99 | 1.00 | 0 | 17 | 0 | 9 | 0 | 20 |
+| ktor-samples main | KOTLIN | 125 | 1598 | 3132 | 0.11 | 0.21 | 0.48 | 206 | 121 | 159 | 209 | 98 | 13 |
+| dvwa 2.5 | PHP | 162 | 343 | 3310 | 0.20 | 0.97 | 0.69 | 4 | 90 | 593 | 466 | 111 | 6 |
+| laravel-skeleton v13.11.0 | PHP | 25 | 58 | 447 | 0.01 | 1.00 | 0.98 | 0 | 1 | 0 | 4 | 0 | 3 |
 
 Reading: `named` is the share of calls whose callee is known by full name (library stubs included);
 `call resolution` counts callees with a body (by full name or by a CALL edge) or a known built-in.
@@ -65,6 +67,14 @@ dependencies only a small share has a body. Ruby and JavaScript are weakest on b
 matches the maturity upstream reports. Entry points come from the framework models; `rustlings` has
 no web framework, hence 0.
 
+`findings` is what `joern-ext flows` reports: paths from a source or an entry-point parameter to a
+sink argument. Three projects produce none, and each for a reason worth knowing: `rustlings` and
+`actix-examples` have no tagged sources at all, and `laravel-skeleton` is a framework skeleton with
+one entry point and no application code. A deliberately vulnerable application produces a lot
+(`dvwa` 111, `nodegoat` 109), and a well-audited library still produces some (`openzeppelin-contracts`
+49) because a library's external calls are reachable from its own public API by construction. The
+number is a measure of what the pipeline surfaces for review, not a count of vulnerabilities.
+
 solidity2cpg (0.1.0 to 0.5.0): `using L for T` lowered to static library calls, calls on contract-
 and interface-typed receivers resolved to their declarations (so `IERC20(x).transfer` has a typed
 signature), `super.f()` resolved along the whole base chain, `bytes.concat`/`string.concat` and
@@ -75,6 +85,21 @@ resolution went from 0.69-0.91 to 0.73-0.98 without dependencies, 0.99 with them
 Name-based call linking (0.5.0) adds the `linked by name` column: Java +54 and C# +28 calls on
 receivers of unknown type, JavaScript +18 through property-assigned handlers. Python and Ruby already
 get this from Joern's post-processing (`NaiveCallLinker`), which the metric now counts.
+
+## Two quadratic passes, found by a benchmark that would not finish (2026-11-30)
+
+`fastapi-template --with-dependencies` parses the project's virtualenv, and the run sat in
+`NameBasedCallLinkerPass` for over twenty minutes without finishing. Two causes, both ours:
+
+- `ModelSupport.functionsAssignedToProperties` called `cpg.method.fullNameExact(...)` inside a loop
+  over every assignment in the graph. That is a full scan of every method per assignment. It is now
+  one `groupBy(_.fullName)` index built once.
+- The linker walked a receiver type's inheritance closure once per call site, and filtered that
+  type's methods by name once per call site. Both are now memoised per type.
+
+Neither changes what the pass links, and the overlay tests still pass. What remains on that project
+is upstream: `pysrc2cpg`'s `PythonTypeRecovery` takes 233 s per iteration on a 13k-file venv, and it
+iterates. The conclusion in the table below stands — a Python virtualenv is not worth parsing today.
 
 ## Dependencies (2026-11-29, `--with-dependencies`)
 

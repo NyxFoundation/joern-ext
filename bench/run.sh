@@ -89,9 +89,20 @@ jq -c '.projects[]' "$HERE/corpus.json" | while read -r project; do
     echo "   failed, see $out.log"
   fi
   end=$(date +%s)
+  # the findings the tagged CPG actually yields: what the whole pipeline is for, and the number that
+  # moves when a source, sink or semantics rule changes
+  findings=null
+  if [ "$status" = ok ] && [ -f "$out/cpg.bin" ]; then
+    if "$RUNNER" flows --cpg "$out/cpg.bin" --out "$out" > /dev/null 2> "$out.flows.log"; then
+      findings=$(jq -r '.findings' "$out/flows.json")
+    else
+      echo "   flows failed, see $out.flows.log"
+    fi
+  fi
   if [ -f "$out/stats.json" ]; then
     jq --arg name "$name" --arg commit "$commit" --arg status "$status" --argjson seconds $((end - start)) \
-      '. + {project: $name, commit: $commit, status: $status, seconds: $seconds}' "$out/stats.json" > "$RESULTS/$name$suffix.json"
+      --argjson findings "$findings" \
+      '. + {project: $name, commit: $commit, status: $status, seconds: $seconds, findings: $findings}' "$out/stats.json" > "$RESULTS/$name$suffix.json"
   else
     jq -n --arg name "$name" --arg commit "$commit" --arg status "$status" --arg language "$language" \
       '{project: $name, commit: $commit, status: $status, language: $language}' > "$RESULTS/$name$suffix.json"
