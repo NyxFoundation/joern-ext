@@ -6,9 +6,9 @@ import io.shiftleft.passes.CpgPass
 import io.shiftleft.semanticcpg.language.*
 
 /** A framework model answers "which methods can an attacker reach from outside?" for a language or framework. Entry
-  * points are where a reachability question starts. They are independent of the language frontend,
-  * which only knows syntax: a Rails controller action or a Solidity `external` function is reachable because of the
-  * framework, not the language.
+  * points are where a reachability question starts. They are independent of the language frontend, which only knows
+  * syntax: a Rails controller action or a Solidity `external` function is reachable because of the framework, not the
+  * language.
   */
 trait FrameworkModel {
   def name: String

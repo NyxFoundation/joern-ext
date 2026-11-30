@@ -8,8 +8,8 @@ import io.shiftleft.semanticcpg.language.*
 import scala.util.matching.Regex
 
 /** Where attacker-controlled data enters (`SOURCE`) and where it must not arrive unchecked (`SINK`), per language and
-  * framework. These are the two ends of every taint question; tagging them in the CPG means a query can
-  * start from `cpg.tag.nameExact("SOURCE")` instead of guessing names per project.
+  * framework. These are the two ends of every taint question; tagging them in the CPG means a query can start from
+  * `cpg.tag.nameExact("SOURCE")` instead of guessing names per project.
   *
   * Matching is by name and code pattern, so it works on CPGs built without dependencies. Tag values are
   * `<language>:<category>:<what>`, e.g. `php:request:$_GET`, `python:command:subprocess.Popen`.

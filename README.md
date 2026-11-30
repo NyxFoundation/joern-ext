@@ -14,7 +14,8 @@ ten languages, and one command that turns source code into a queryable, tagged C
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 [Quick start](#quick-start) · [What it adds](#what-it-adds-to-joern) · [Languages](#languages) ·
-[Install](#install) · [Accuracy](bench/README.md) · [Solidity frontend](docs/solidity2cpg.md)
+[Install](#install) · [Accuracy](bench/README.md) · [Solidity frontend](docs/solidity2cpg.md) ·
+[Integrating](docs/integration.md)
 
 </div>
 
@@ -35,10 +36,18 @@ out/
 ├── cpg.bin       a normal Joern CPG, enriched and tagged
 ├── stats.json    counts and ratios: call resolution, type recovery, entry points, sources, sinks
 ├── report.json   files processed and non-fatal problems
+├── flows.json    source-to-sink findings, once you run `flows` (see below)
 └── export/       graphs you asked for with --export (pdg, cpg14, ddg, ...)
 ```
 
-Then open it with the Joern console that ships in the same image:
+Ask it the question straight away, as JSON:
+
+```bash
+docker run --rm -v "$PWD/out:/out" ghcr.io/nyxfoundation/joern-ext:latest \
+  flows --cpg /out/cpg.bin --out /out
+```
+
+Or open it with the Joern console that ships in the same image:
 
 ```bash
 docker run --rm -it -v "$PWD/out:/out" --entrypoint joern \
