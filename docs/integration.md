@@ -93,8 +93,10 @@ not.
 resolve the digest once and record it next to the findings:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/nyxfoundation/joern-ext:v0.8.0 --format '{{.Manifest.Digest}}'
+docker buildx imagetools inspect ghcr.io/nyxfoundation/joern-ext:v0.9.0 | awk '/^Digest:/{print $2; exit}'
 ```
+
+The digest that command prints is the one to put after `@sha256:` in the run commands above.
 
 `flows.json` carries `joernVersion` and `joernExtVersion`, so a stored result can always be traced
 back to the code that produced it.
