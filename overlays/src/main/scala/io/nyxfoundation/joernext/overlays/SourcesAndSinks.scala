@@ -798,6 +798,52 @@ object SourcesAndSinks {
     )
   )
 
+  /** C and C++, as c2cpg names them. Joern calls this its most mature frontend, and the memory-safety sinks are the
+    * oldest and best-understood set in the business, so they are matched by plain name rather than by pattern.
+    *
+    * There is no framework to model: a C program's attacker input arrives through `argv`, the environment, a file
+    * descriptor or a socket, and those are library calls. `main` is the entry point, and so is a libFuzzer harness,
+    * which is how most modern C fuzzing targets are reached.
+    */
+  val c: LanguageRules = LanguageRules(
+    Set("NEWC", "C"),
+    "c",
+    sources = List(
+      // argv and envp of main, and of a libFuzzer harness's data buffer
+      ParameterRule("input", "argv", r("(?s).*char\\s*\\*\\s*\\*.*|.*char\\s*\\*.*\\[\\].*")),
+      CallRule("input", "environment", Set("getenv", "secure_getenv", "getenv_s")),
+      CallRule("input", "stdin", Set("gets", "fgets", "getline", "getdelim", "scanf", "fscanf", "sscanf", "vscanf")),
+      CallRule("input", "file", Set("fread", "read", "pread", "readv", "readlink", "fgetc", "getc")),
+      CallRule("input", "network", Set("recv", "recvfrom", "recvmsg", "accept", "accept4"))
+    ),
+    sinks = List(
+      // the classic unbounded copies: the destination has no length, so the source's length decides
+      CallRule(
+        "buffer",
+        "unbounded-copy",
+        Set("strcpy", "stpcpy", "strcat", "wcscpy", "wcscat", "sprintf", "vsprintf", "gets")
+      ),
+      // bounded copies are still sinks: the bound is an argument, and a tainted bound is the bug
+      CallRule(
+        "buffer",
+        "bounded-copy",
+        Set("memcpy", "memmove", "strncpy", "strncat", "snprintf", "vsnprintf", "bcopy", "wmemcpy")
+      ),
+      CallRule("buffer", "stack-allocation", Set("alloca", "_alloca")),
+      CallRule("memory", "allocation", Set("malloc", "calloc", "realloc", "reallocarray", "valloc")),
+      CallRule(
+        "command",
+        "exec",
+        Set("system", "popen", "execl", "execlp", "execle", "execv", "execvp", "execvpe", "execve", "posix_spawn")
+      ),
+      // a tainted format string is a write primitive, not only an information leak
+      CallRule("format", "format-string", Set("printf", "fprintf", "dprintf", "vprintf", "vfprintf", "syslog")),
+      CallRule("file", "path", Set("fopen", "freopen", "open", "openat", "unlink", "remove", "rename", "chmod")),
+      CallRule("code", "dynamic-load", Set("dlopen", "dlsym", "LoadLibrary", "LoadLibraryA", "LoadLibraryW")),
+      CallRule("sql", "query", Set("sqlite3_exec", "sqlite3_prepare", "sqlite3_prepare_v2", "mysql_query", "PQexec"))
+    )
+  )
+
   val solidity: LanguageRules = LanguageRules(
     Set("SOLIDITY"),
     "solidity",
@@ -835,7 +881,7 @@ object SourcesAndSinks {
     )
   )
 
-  val all: List[LanguageRules] = List(php, python, ruby, javascript, java, csharp, go, rust, solidity)
+  val all: List[LanguageRules] = List(php, python, ruby, javascript, java, csharp, go, rust, c, solidity)
 
   def rulesFor(cpg: Cpg): Option[LanguageRules] = {
     val language = ModelSupport.language(cpg)

@@ -5,7 +5,7 @@
 **Code property graphs that know your framework.**
 
 A [Joern](https://joern.io) distribution with a Solidity frontend, entry-point and taint models for
-ten languages, and one command that turns source code into a queryable, tagged CPG.
+eleven languages, and one command that turns source code into a queryable, tagged CPG.
 
 [![CI](https://github.com/NyxFoundation/joern-ext/actions/workflows/ci.yml/badge.svg)](https://github.com/NyxFoundation/joern-ext/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/NyxFoundation/joern-ext?sort=semver&color=success)](https://github.com/NyxFoundation/joern-ext/releases/latest)
@@ -90,7 +90,7 @@ with the source, the dangerous call, which arguments the data reaches, and the s
 finds nothing it says which kind of nothing, because "no source was tagged" and "no flow was found"
 are different answers and only one of them is about your code.
 
-The same two tag names work across all ten languages. Tag values say *why*
+The same two tag names work across all eleven languages. Tag values say *why*
 (`solidity:public:payable`, `spring:GET /users/{id}`, `python:command:subprocess`), so a report can
 quote the reason instead of a node id.
 
@@ -107,11 +107,20 @@ quote the reason instead of a node id.
 | **Go** | `gosrc2cpg` | needs Joern dist | `net/http`, gin, echo, chi | `FormValue`, `r.Body` → `exec.Command`, SQL |
 | **C#** | `csharpsrc2cpg` | needs Joern dist | ASP.NET MVC, minimal APIs, WebForms | `Request.*`, `[FromBody]` → ADO.NET, `Process` |
 | **Rust** | `rust2cpg` | needs Joern dist | axum, actix-web, rocket | extractors → `Command`, sqlx, unsafe |
-| **Kotlin** | `kotlin2cpg` | needs Joern dist | Ktor routing, Spring, JAX-RS | `call.receive*` → JDBC, Exposed, `Runtime.exec` |
-| C/C++, Swift, Ghidra, ABAP | upstream | needs Joern dist | not modelled yet | not modelled yet |
+| **Kotlin** | `kotlin2cpg` | in-process | Ktor routing, Spring, JAX-RS | `call.receive*` → JDBC, Exposed, `Runtime.exec` |
+| **C / C++** | `c2cpg` | in-process | `main`, libFuzzer harnesses | `argv`, `getenv`, `recv` → `strcpy`, `system`, format strings |
+| **JVM bytecode** | `jimple2cpg` | in-process | not modelled yet | not modelled yet |
+| Swift, Ghidra, ABAP | upstream | needs Joern dist | not modelled yet | not modelled yet |
 
-"In-process" means the frontend runs inside `joern-ext` with no extra setup. The others need a Joern
-distribution, which **the Docker image already contains** — only matters if you install from a zip.
+"In-process" means the frontend runs inside `joern-ext` with no extra setup at all — no Joern
+distribution, no `JOERN_HOME`, no network. Seven of the eleven are, and the line is not arbitrary: a
+frontend needs the distribution exactly when it ships a native AST generator beside its jars
+(JavaScript's `astgen`, Go's `goastgen`, C#'s `dotnetastgen`, Rust's `rust_ast_gen`, Swift's
+`SwiftAstGen`) or a parser binary (PHP's `.phar`, which also needs a `php` interpreter). Everything
+else is pure JVM and comes from Maven.
+
+The ones that do need it work out of the box in **the Docker image, which already contains the
+distribution** — it only matters if you install from a zip.
 
 ## Install
 

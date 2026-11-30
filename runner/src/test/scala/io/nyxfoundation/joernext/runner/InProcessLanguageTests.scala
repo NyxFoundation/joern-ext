@@ -1,0 +1,76 @@
+package io.nyxfoundation.joernext.runner
+
+import io.shiftleft.codepropertygraph.generated.Cpg
+import io.shiftleft.semanticcpg.language.*
+import io.joern.joerncli.CpgBasedTool
+import org.scalatest.matchers.should.Matchers
+import org.scalatest.wordspec.AnyWordSpec
+
+import java.nio.file.{Files, Path}
+import java.util.Comparator
+import scala.util.Using
+
+/** The claim these guard: these languages need no Joern distribution at all.
+  *
+  * `joernHome = None` is the whole point of the test. If a frontend ever starts needing the distribution's launcher,
+  * `Pipeline.execute` falls back to `joern-parse` and fails here rather than silently depending on a machine that
+  * happens to have `JOERN_HOME` set.
+  */
+class InProcessLanguageTests extends AnyWordSpec with Matchers {
+
+  private def build(language: String, files: Map[String, String])(body: Cpg => Unit): Unit = {
+    val dir = Files.createTempDirectory("joern-ext-inprocess")
+    try {
+      files.foreach { case (name, content) =>
+        val file = dir.resolve(name)
+        Files.createDirectories(file.getParent)
+        Files.writeString(file, content)
+      }
+      val out = dir.resolve("out")
+      Pipeline.execute(
+        Main.Config(command = "run", input = dir.toString, out = out.toString, language = language, joernHome = None)
+      ) shouldBe 0
+      Using.resource(CpgBasedTool.loadFromFile(out.resolve("cpg.bin").toString))(body)
+    } finally {
+      Using.resource(Files.walk(dir))(_.sorted(Comparator.reverseOrder[Path]()).forEach(Files.delete(_)))
+    }
+  }
+
+  "C, with no Joern distribution" should {
+    "build a graph and carry argv into both a buffer copy and a command" in {
+      build(
+        "NEWC",
+        Map("main.c" -> """#include <stdlib.h>
+            |#include <string.h>
+            |int main(int argc, char **argv) {
+            |    char buf[16];
+            |    strcpy(buf, argv[1]);
+            |    system(buf);
+            |    return 0;
+            |}
+            |""".stripMargin)
+      ) { cpg =>
+        cpg.method.nameExact("main").size shouldBe 1
+        cpg.method.where(_.tag.nameExact("ENTRY_POINT")).name.l shouldBe List("main")
+        cpg.call.nameExact("strcpy").where(_.tag.nameExact("SINK")).size shouldBe 1
+        cpg.call.nameExact("system").where(_.tag.nameExact("SINK")).size shouldBe 1
+      }
+    }
+  }
+
+  "Kotlin, with no Joern distribution" should {
+    "build a graph from a Gradle-shaped source tree" in {
+      // kotlin2cpg finds no files in a flat directory, which is its own behaviour and not ours: the distribution's
+      // launcher does the same. A conventional source root is what it looks for.
+      build(
+        "KOTLIN",
+        Map("src/main/kotlin/Greeter.kt" -> """class Greeter {
+            |    fun greet(name: String): String = "hello " + name
+            |}
+            |""".stripMargin)
+      ) { cpg =>
+        cpg.method.nameExact("greet").size should be >= 1
+      }
+    }
+  }
+}

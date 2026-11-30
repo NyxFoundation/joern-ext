@@ -12,6 +12,54 @@ class SourcesAndSinksTests extends AnyWordSpec with Matchers {
 
   private def values(cpg: Cpg, name: String): List[String] = cpg.tag.nameExact(name).value.l.distinct.sorted
 
+  "C sources and sinks" should {
+    "tag argv, the input calls, and the memory-safety and command sinks" in {
+      FrontendFixtures.cCpg(Map("main.c" -> """#include <stdlib.h>
+            |#include <string.h>
+            |#include <stdio.h>
+            |int main(int argc, char **argv) {
+            |    char buf[16];
+            |    char *home = getenv("HOME");
+            |    strcpy(buf, argv[1]);
+            |    sprintf(buf, "%s", home);
+            |    system(buf);
+            |    printf(buf);
+            |    fopen(argv[2], "r");
+            |    return 0;
+            |}
+            |""".stripMargin)) { cpg =>
+        run(cpg)
+        values(cpg, SourcesAndSinks.SinkTag) should contain allOf (
+          "c:buffer:unbounded-copy",
+          "c:command:exec",
+          "c:format:format-string",
+          "c:file:path"
+        )
+        values(cpg, SourcesAndSinks.SourceTag) should contain("c:input:environment")
+        cpg.call.nameExact("strcpy").where(_.tag.nameExact(SourcesAndSinks.SinkTag)).size shouldBe 1
+        cpg.call.nameExact("system").where(_.tag.nameExact(SourcesAndSinks.SinkTag)).size shouldBe 1
+        cpg.call.nameExact("getenv").where(_.tag.nameExact(SourcesAndSinks.SourceTag)).size shouldBe 1
+      }
+    }
+
+    "treat main as the entry point" in {
+      FrontendFixtures.cCpg(Map("m.c" -> "int main(int argc, char **argv) { return 0; }\n")) { cpg =>
+        run(cpg)
+        values(cpg, FrameworkModels.TagEntryPoint) shouldBe List("c:entry:main")
+      }
+    }
+
+    "treat a libFuzzer harness as the entry point, because its input is attacker-controlled by premise" in {
+      FrontendFixtures.cCpg(Map("fuzz.c" -> """#include <stddef.h>
+            |#include <stdint.h>
+            |int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) { return 0; }
+            |""".stripMargin)) { cpg =>
+        run(cpg)
+        values(cpg, FrameworkModels.TagEntryPoint) shouldBe List("c:entry:libfuzzer")
+      }
+    }
+  }
+
   "the entry-point parameter filter" should {
     // 139 of 594 findings across the bench corpus started from one of these before it existed.
     "skip the object and the framework's own response and continuation" in {

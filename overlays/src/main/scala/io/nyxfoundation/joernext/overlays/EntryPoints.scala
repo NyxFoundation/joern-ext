@@ -34,10 +34,36 @@ object FrameworkModels {
       AspNetModel,
       PhpWebModel,
       RustWebModel,
-      KtorModel
+      KtorModel,
+      CNativeModel
     )
 
   def applicable(cpg: Cpg): List[FrameworkModel] = all.filter(_.appliesTo(cpg))
+}
+
+/** C and C++: there is no web framework to recognise, so the entry point is where the operating system or a fuzzing
+  * harness hands control to the program.
+  *
+  * `main` takes `argv` and `envp` straight from the caller. `LLVMFuzzerTestOneInput` and `LLVMFuzzerInitialize` are how
+  * a libFuzzer target receives its input, and a fuzz harness is the one place in a C codebase where attacker control is
+  * a stated premise rather than an inference. `wmain` and `WinMain` are the Windows spellings.
+  */
+object CNativeModel extends FrameworkModel {
+  val name = "c-native"
+
+  private val entryNames = Map(
+    "main"                   -> "c:entry:main",
+    "wmain"                  -> "c:entry:main",
+    "WinMain"                -> "c:entry:main",
+    "wWinMain"               -> "c:entry:main",
+    "LLVMFuzzerTestOneInput" -> "c:entry:libfuzzer",
+    "LLVMFuzzerInitialize"   -> "c:entry:libfuzzer"
+  )
+
+  def appliesTo(cpg: Cpg): Boolean = Set("NEWC", "C").contains(ModelSupport.language(cpg))
+
+  def entryPoints(cpg: Cpg): Iterator[(Method, String)] =
+    cpg.method.filterNot(_.isExternal).flatMap(m => entryNames.get(m.name).map(m -> _))
 }
 
 /** Solidity: `public` and `external` functions, `receive` and `fallback` are callable by any account. The reason

@@ -6,7 +6,10 @@ import io.joern.dataflowengineoss.queryengine.EngineContext
 import io.joern.dataflowengineoss.semanticsloader.{FlowSemantic, FullNameSemantics, FullNameSemanticsParser, Semantics}
 import io.joern.joerncli.{CpgBasedTool, JoernExport}
 import io.joern.joerncli.JoernExport.{Format, Representation}
+import io.joern.c2cpg.C2Cpg
 import io.joern.javasrc2cpg.{Config as JavaConfig, JavaSrc2Cpg}
+import io.joern.jimple2cpg.Jimple2Cpg
+import io.joern.kotlin2cpg.Kotlin2Cpg
 import io.joern.pysrc2cpg.{Py2CpgOnFileSystem, Py2CpgOnFileSystemConfig}
 import io.joern.rubysrc2cpg.{Config as RubyConfig, RubySrc2Cpg}
 import io.joern.solidity2cpg.{Config as SolidityConfig, Solidity2Cpg}
@@ -138,14 +141,22 @@ object Pipeline {
     }
   }
 
-  /** Frontends that run inside this JVM. Languages that need a native AST generator (JavaScript, Go, C#, Swift, Rust,
-    * ...) or a parser binary (PHP, C/C++) go through `joern-parse` of the Joern distribution.
+  /** Frontends that run inside this JVM, needing no Joern distribution at all.
+    *
+    * The dividing line is whether a frontend ships a native AST generator next to its jars. `jssrc2cpg` (astgen),
+    * `csharpsrc2cpg` (dotnetastgen), `gosrc2cpg` (goastgen), `rust2cpg` (rust_ast_gen), `swiftsrc2cpg` (SwiftAstGen)
+    * and `php2cpg` (a .phar plus a `php` interpreter) all do, and go through the distribution's launcher. The rest are
+    * pure JVM, so a Maven dependency is the whole cost of supporting them here.
     */
   private val inProcessFrontends: Map[String, () => X2CpgFrontend] = Map(
     SolidityLanguage -> (() => new Solidity2Cpg()),
     "JAVASRC"        -> (() => new JavaSrc2Cpg()),
     "PYTHONSRC"      -> (() => new Py2CpgOnFileSystem()),
-    "RUBYSRC"        -> (() => new RubySrc2Cpg())
+    "RUBYSRC"        -> (() => new RubySrc2Cpg()),
+    "KOTLIN"         -> (() => new Kotlin2Cpg()),
+    "NEWC"           -> (() => new C2Cpg()),
+    "C"              -> (() => new C2Cpg()),
+    "JAVA"           -> (() => new Jimple2Cpg())
   )
 
   /** The frontend-specific post-processing (type recovery, import resolution, ...) that `joern-parse` applies. */
