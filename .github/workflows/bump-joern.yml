@@ -44,7 +44,7 @@ jobs:
           # the pull request body, because nobody reads a green log.
           {
             echo 'removable<<EOFMARK'
-            grep -B1 'CANCELED' test.log | sed 's/^\[info\]//' || true
+            grep -A1 'CANCELED' test.log | sed 's/^\[info\]//' || true
             echo EOFMARK
           } >> $GITHUB_OUTPUT
       - name: Open a pull request
