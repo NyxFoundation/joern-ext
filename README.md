@@ -265,13 +265,13 @@ Without a project's libraries a frontend only sees stubs. Each frontend has its 
 
 | Language | What happens | Needs |
 | -------- | ------------ | ----- |
-| PHP | composer packages fetched from Packagist as type stubs (113 → 6988 known methods on a Laravel skeleton) | network |
-| Java / Kotlin | Maven/Gradle artifacts resolved (named-callee ratio 0.78 → 0.83 on WebGoat) | network, build tool |
-| C# | NuGet packages resolved | network |
-| Go | `go mod` dependencies resolved | network, go toolchain |
-| Solidity | nothing to fetch: Foundry `lib/` and Hardhat `node_modules/` are sources, just keep them (call resolution 0.74 → **0.99**) | |
-| Python | the virtualenv at `--dependencies-path` is parsed as input; large and slow for the gain | a populated venv |
-| Rust | `--expand-proc-macros` runs build scripts; currently adds many unhandled nodes | cargo |
+| Solidity | nothing to fetch: Foundry `lib/` and Hardhat `node_modules/` are sources, just keep them. Call resolution 0.74 → **0.99**, findings 5 → **464** on damn-vulnerable-defi | |
+| Kotlin | Gradle artifacts resolved. The biggest jump of any language: named-callee ratio 0.21 → **0.97**, findings 98 → **248** | network, Gradle |
+| Rust | cargo resolves the crates. Call resolution 0.02 → 0.24 on axum; actix goes 0 → 11 findings, because handler extractor types only resolve with the crates present | network, cargo |
+| Java / Kotlin (JVM) | Maven/Gradle artifacts resolved, named-callee ratio 0.78 → 0.83 on WebGoat | network, build tool |
+| PHP | composer packages fetched from Packagist as typed stubs (113 → 6988 known methods on a Laravel skeleton). No bodies, so the ratios do not move | network |
+| Ruby / JavaScript / C# | small or no movement | network |
+| Python | **not usable today**: a 13k-file virtualenv did not finish in 45 minutes, dominated by upstream's type recovery | a populated venv |
 
 When dependencies are in the CPG, `stats.json` adds a `projectOnly` section with the numbers for
 your own files. Full measurements: [`bench/README.md`](bench/README.md).

@@ -97,23 +97,64 @@ get this from Joern's post-processing (`NaiveCallLinker`), which the metric now 
 - The linker walked a receiver type's inheritance closure once per call site, and filtered that
   type's methods by name once per call site. Both are now memoised per type.
 
-Neither changes what the pass links, and the overlay tests still pass. What remains on that project
-is upstream: `pysrc2cpg`'s `PythonTypeRecovery` takes 233 s per iteration on a 13k-file venv, and it
-iterates. The conclusion in the table below stands — a Python virtualenv is not worth parsing today.
+Neither changes what the pass links, and the overlay tests still pass. The fix was enough for every
+other project in the corpus to complete with its dependencies, which is how the table below exists at
+all. It was **not** enough for the Python one: what remains there is upstream, `pysrc2cpg`'s
+`PythonTypeRecovery` at 233 s per iteration on a 13k-file venv, iterating. That run still does not
+finish inside 45 minutes.
 
-## Dependencies (2026-11-29, `--with-dependencies`)
+## Dependencies — `--with-dependencies` (2026-11-30)
 
-| project | mode | effect |
-| ------- | ---- | ------ |
-| laravel skeleton | PHP `--download-dependencies` (composer, Packagist) | known library methods 113 to 6988 (typed stubs); calls to bodies unchanged (0.01), since the packages are parsed as stubs |
-| axum examples | Rust `--expand-proc-macros` (cargo) | +66 derived methods, but unknown nodes 70 to 827 and named-callee ratio 0.99 to 0.85: the expanded code hits constructs rust2cpg does not lower yet. Not worth it today |
-| webgoat | Java `--fetch-dependencies` (Maven, whole checkout so that `pom.xml` is seen) | named-callee ratio 0.78 to 0.83 and type recovery 0.98 to 0.99 in 64 s; library methods get real signatures but no bodies, so `call resolution` does not move |
-| pygoat | Python venv parsed as input (`--with-dependencies=.venv`) | CPG grows to 5389 files / 121k methods, 4 min and 12 GB heap; for the project's own files call resolution 0.09 to 0.10, type recovery 0.63 to 0.59. Marginal |
+Every project in the corpus, run twice. `findings` is what `joern-ext flows`
+reports, so this measures the thing the pipeline is for rather than only the
+graph it builds.
 
-Conclusion: dependency intake is cheap for PHP and Java (stubs with real signatures, which the
-data-flow engine's semantics can use) and expensive with little return for Python today. For Rust the
-lever is the frontend's macro support, an upstream topic. `stats.json` carries a `projectOnly` section
-with the numbers for the project's own files whenever dependencies are part of the CPG.
+| project | language | files | named | call resolution | findings | sec |
+| ------- | -------- | ----: | ----: | --------------: | -------: | --: |
+| damn-vulnerable-defi | SOLIDITY | 53 → 1298 | 0.75 → **0.99** | 0.74 → **0.98** | 5 → **464** | 48 |
+| ktor-samples | KOTLIN | 125 | 0.21 → **0.97** | 0.11 → 0.13 | 98 → **248** | 232 |
+| axum-examples | RUST | 60 → 143 | 0.99 → 1.00 | 0.02 → **0.24** | 9 → 8 | 69 |
+| actix-examples | RUST | 16 → 154 | 0.99 → 1.00 | 0.04 → 0.04 | 0 → **11** | 80 |
+| webgoat | JAVASRC | 257 → 278 | 0.78 → 0.83 | 0.44 → 0.37 | 81 → 99 | 25 |
+| openzeppelin-contracts | SOLIDITY | 152 → 194 | 0.99 → 0.99 | 0.94 → 0.98 | 49 → 52 | 9 |
+| railsgoat | RUBYSRC | 97 → 98 | 0.70 → 0.71 | 0.11 → 0.12 | 66 → 72 | 9 |
+| nodegoat | JSSRC | 19 → 25 | 0.66 → 0.71 | 0.08 → 0.07 | 109 → 109 | 5 |
+| dvwa | PHP | 162 → 156 | 0.97 → 0.97 | 0.20 → 0.20 | 111 → 111 | 8 |
+| laravel-skeleton | PHP | 25 | 1.00 → 1.00 | 0.01 → 0.01 | 0 → 0 | 9 |
+| solmate, uniswap-v2-core | SOLIDITY | unchanged | unchanged | unchanged | unchanged | 2 |
+| rustlings, webgoat.net | RUST, CSHARPSRC | unchanged | unchanged | unchanged | unchanged | 15, 10 |
+| fastapi-template | PYTHONSRC | **did not finish** | | | | >2700 |
+
+Where it pays, and why:
+
+- **Solidity is the clearest case and costs nothing to fetch.** Foundry's `lib/`
+  and Hardhat's `node_modules/` are already sources; the only thing needed is
+  not excluding them. `damn-vulnerable-defi` goes from 5 findings to 464 because
+  without `forge-std` and its npm imports most of the project does not resolve
+  at all.
+- **Kotlin is the biggest single jump in graph quality**: named-callee ratio
+  0.21 → 0.97 once Gradle resolves the artifacts, and findings 98 → 248. Of
+  every language here this is the one where analysing without dependencies is
+  closest to useless.
+- **Rust gains resolution but not findings.** `axum-examples` call resolution
+  0.02 → 0.24 and `actix-examples` goes 0 → 11 findings, because the extractor
+  types that mark a handler's parameters only resolve with the crates present.
+  Call resolution stays low either way, which is the `for`-loop lowering defect
+  filed upstream, not a dependency question.
+- **Java and Ruby move a little**; PHP, C# and the self-contained Solidity
+  projects do not move at all. For PHP the packages arrive as typed stubs with
+  no bodies, which is why `named` stays flat and `call resolution` cannot move.
+- **Python does not finish.** `fastapi-template` with its virtualenv is 13k
+  files; upstream `PythonTypeRecovery` alone takes 233 s per iteration and
+  iterates, and the whole run was still going at a 45-minute cutoff. The
+  no-dependency result for that project is in the baseline table and is the one
+  to use. This is the one language where dependency intake is not usable today.
+
+Note on reading `call resolution` here: it can *fall* while the graph improves
+(`webgoat` 0.44 → 0.37, `nodegoat` 0.08 → 0.07) because the denominator grows
+with the dependency code, which is mostly stubs. `named` and `findings` are the
+honest columns when dependencies are in the CPG; `stats.json` also carries a
+`projectOnly` section with the numbers for the project's own files.
 
 ## Source and sink rule review (2026-11-30)
 
