@@ -3,6 +3,7 @@
 - **Component**: new frontend, `solidity2cpg`
 - **Status**: implemented and in use here; this is the case for upstreaming it.
 - **Filed**: [joernio/joern#6598](https://github.com/joernio/joern/issues/6598)
+- **Outcome**: **declined, and the out-of-tree arrangement endorsed instead** (2026-11-30).
 
 ## Why
 
@@ -55,3 +56,19 @@ the same project reaches 0.98 over 1298 files. **No Solidity project in the corp
 
 Happy to open it as a PR against `joern` in whatever shape the maintainers prefer — as a frontend
 module, or first as an out-of-tree frontend referenced from the docs.
+
+
+## Outcome
+
+Declined, on maintainer capacity rather than on the frontend's merits. The maintainer called the
+zero-`UNKNOWN`-nodes result "impressive work", and the reason given was specific: every in-tree
+frontend needs ongoing upkeep — per-platform astgen releases, CI, keeping up with `x2cpg` and
+`codepropertygraph` changes, and triage — and they cannot commit to that for a new language right
+now. They offered to revisit if capacity changes.
+
+The proposal's second option was taken instead: **keep solidity2cpg as an out-of-tree frontend in
+joern-ext**, which the maintainer explicitly said "fits better".
+
+That settles a question this repository had left open rather than closing off a path. The no-fork,
+out-of-tree strategy is now the arrangement upstream prefers, not a holding position until Solidity
+is accepted.

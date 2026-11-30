@@ -11,6 +11,34 @@ import scala.util.Using
   * before parsing. These tests would catch a regression in that normalisation, and a typo that costs an entry.
   */
 class SemanticsCountTest extends AnyWordSpec with Matchers {
+
+  /** The shapes that make Joern's lexer swallow an entry. The first report of this (joernio/joern#6594) only found the
+    * blank line; the maintainer identified the broader cause, that `WHITESPACE` contains `\n`, so any line break
+    * followed by more whitespace is one skippable token. Each case below loses `htmlspecialchars` without the runner's
+    * normalisation.
+    */
+  "the runner's normalisation" should {
+    val cases = Map(
+      "a blank line after a mapping"    -> "\"trim\" 1->-1\n\n\"htmlspecialchars\"\n",
+      "a blank line, CRLF"              -> "\"trim\" 1->-1\r\n\r\n\"htmlspecialchars\"\r\n",
+      "trailing spaces after a mapping" -> "\"trim\" 1->-1   \n\"htmlspecialchars\"\n",
+      "a trailing tab after a mapping"  -> "\"trim\" 1->-1\t\n\"htmlspecialchars\"\n",
+      "an indented next entry"          -> "\"trim\" 1->-1\n  \"htmlspecialchars\"\n"
+    )
+    cases.foreach { case (name, text) =>
+      s"keep both entries across $name" in {
+        val parsed = new FullNameSemanticsParser().parse(Pipeline.normalizeSemantics(text)).map(_.methodFullName)
+        parsed should contain theSameElementsAs List("trim", "htmlspecialchars")
+      }
+      s"and the raw text really does lose one across $name" in {
+        // guards against the day upstream fixes this and the normalisation becomes dead weight: this test then
+        // fails, and the workaround can be removed with evidence rather than guessed at
+        val raw = new FullNameSemanticsParser().parse(text).map(_.methodFullName)
+        withClue(s"upstream may have fixed this; raw parse gave $raw ") { raw should have size 1 }
+      }
+    }
+  }
+
   "the parser, with the runner's normalisation" should {
     List("solidity", "php", "javasrc", "pythonsrc").foreach { language =>
       s"keep every entry of $language.semantics" in {

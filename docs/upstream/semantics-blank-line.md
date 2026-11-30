@@ -4,6 +4,9 @@
 - **Affects**: Joern 4.0.695 (and every earlier version with this grammar)
 - **Severity**: silent wrong result. No warning, no error; a sanitizer simply stops working.
 - **Filed**: [joernio/joern#6594](https://github.com/joernio/joern/issues/6594)
+- **Outcome**: confirmed and **fixed upstream** in
+  [#6599](https://github.com/joernio/joern/pull/6599), merged 2026-11-30. Not yet in a release, so
+  the workaround here stays until one carries it.
 
 ## What happens
 
@@ -48,6 +51,28 @@ after a blank line is not merely ignored — it is consumed, so taint keeps flow
 report fills with flows that the sanitizer already stopped. Three entries of this project's
 `solidity.semantics` were lost this way from its first release until the cause was found, with no
 diagnostic of any kind.
+
+## What the maintainer found, which was broader
+
+The report above blamed blank lines. The actual cause is wider: `WHITESPACE` contained `\n`, so **any
+line break followed by further whitespace** was consumed as one skippable token. That covers three
+shapes, not one:
+
+| shape | entry lost? |
+| --- | --- |
+| a blank line after a mapping | yes |
+| trailing whitespace after a mapping, even one space or tab | yes |
+| an indented next entry | yes |
+
+The fix removes `\n` from `WHITESPACE` so a mapping can no longer span a line break, with tests for
+blank lines in LF and CRLF, trailing whitespace, indented entries and comment lines.
+
+This matters here because **joern-ext's own workaround only covered the blank line**. It was widened
+to trim every line after reading this; `SemanticsCountTest` now asserts all five shapes, and also
+asserts that the raw parse still loses an entry, so the workaround can be deleted with evidence once
+a release carries the upstream fix. The semantics files shipped here were checked and had no trailing
+whitespace or indented entries, so no released version lost an entry this way — only a user-supplied
+`--semantics` file could have.
 
 ## Suggested fix
 

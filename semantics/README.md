@@ -88,10 +88,21 @@ built-ins are `<builtin>.<name>`, address members `<builtin>.address.<name>`, AB
 ## A grammar trap to know about
 
 Joern's grammar lets a mapping's destination carry an optional argument name in quotes, and its lexer
-folds two consecutive newlines into skippable whitespace. A **blank line directly after a mapping
-line** therefore leaves nothing between that mapping and the next entry, and the parser reads the
-next entry's quoted name as an argument name — the entry is silently lost. Three entries of
-`solidity.semantics` were being dropped this way before it was found.
+puts `\n` inside the whitespace token. **Any line break followed by further whitespace** is therefore
+one skippable token, leaving nothing between a mapping and the next entry: the parser reads that
+entry's quoted name as an argument name and the entry is silently lost. Three shapes do it:
 
-The runner replaces blank lines with comments before parsing, so files here can stay readable and any
-file passed with `--semantics` is safe too. `SemanticsCountTest` asserts that no entry is lost.
+- a blank line after a mapping
+- trailing whitespace after a mapping, even a single space or tab
+- an indented next entry
+
+Three entries of `solidity.semantics` were being dropped by the first of these before it was found.
+
+The runner trims every line and replaces blank ones with comments before parsing, so files here can
+stay readable and any file passed with `--semantics` is safe too. `SemanticsCountTest` asserts all
+three shapes survive, and also asserts that a raw parse still loses an entry — so when that test
+starts failing, the upstream fix has landed and the workaround can go.
+
+Reported as [joernio/joern#6594](https://github.com/joernio/joern/issues/6594) and fixed in
+[#6599](https://github.com/joernio/joern/pull/6599), which removes `\n` from the whitespace token.
+Not in a release yet, so the workaround stays.

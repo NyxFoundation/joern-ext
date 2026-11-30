@@ -4,16 +4,19 @@ Defects and proposals found while building joern-ext against Joern 4.0.695, writ
 filed against [joernio/joern](https://github.com/joernio/joern). Each one carries a reproduction that
 was run on a stock distribution, not on this project's build.
 
-| Report | Component | Kind |
+| Report | Component | Outcome |
 | --- | --- | --- |
-| [semantics-blank-line](semantics-blank-line.md) [#6594](https://github.com/joernio/joern/issues/6594) | `dataflowengineoss` | defect — a blank line after a mapping silently deletes the next semantics entry |
-| [joern-parse-frontend-args](joern-parse-frontend-args.md) [#6595](https://github.com/joernio/joern/issues/6595) | `joern-cli` | defect — `--frontend-args` are also handed to the post-processing passes, which then throw |
-| [rust-for-loop-lowering](rust-for-loop-lowering.md) [#6596](https://github.com/joernio/joern/issues/6596) | `rust2cpg` | defect — the calls a `for` loop is lowered to are left unresolved |
-| [ruby-rails-dsl](ruby-rails-dsl.md) [#6597](https://github.com/joernio/joern/issues/6597) | `rubysrc2cpg` | defect + gaps — generic superclass dropped, no-argument call becomes a field access, DSL block parameters untyped |
-| [solidity2cpg-proposal](solidity2cpg-proposal.md) [#6598](https://github.com/joernio/joern/issues/6598) | new frontend | proposal — upstream the Solidity frontend built here |
+| [semantics-blank-line](semantics-blank-line.md) | `dataflowengineoss` | **fixed upstream**, [#6594](https://github.com/joernio/joern/issues/6594) → [PR #6599](https://github.com/joernio/joern/pull/6599). The cause was broader than reported, and widened our own workaround |
+| [joern-parse-frontend-args](joern-parse-frontend-args.md) | `joern-cli` | **fixed upstream**, [#6595](https://github.com/joernio/joern/issues/6595) → [PR #6600](https://github.com/joernio/joern/pull/6600), by making the parse lenient rather than splitting the lists |
+| [rust-for-loop-lowering](rust-for-loop-lowering.md) | `rust2cpg` | open, [#6596](https://github.com/joernio/joern/issues/6596) |
+| [ruby-rails-dsl](ruby-rails-dsl.md) | `rubysrc2cpg` | open, [#6597](https://github.com/joernio/joern/issues/6597) |
+| [solidity2cpg-proposal](solidity2cpg-proposal.md) | new frontend | **declined on maintainer capacity**, [#6598](https://github.com/joernio/joern/issues/6598); the out-of-tree arrangement here was endorsed instead |
 
-All five are filed against joernio/joern and the table links each one.
+Both merged fixes are on upstream `main` but **not in a release yet**, and this project pins
+`4.0.695`. So both workarounds stay: `Pipeline.normalizeSemantics`, and invoking frontend launchers
+directly instead of `joern-parse`. `SemanticsCountTest` guards the first and will fail once the
+upstream fix lands in the pinned release, which is the signal to delete it.
 
-The first two are worked around inside joern-ext, in `Pipeline.normalizeSemantics` and by invoking
-frontend launchers directly instead of `joern-parse`. Those workarounds stay until an upstream
-release carries a fix, and `SemanticsCountTest` guards the first.
+Reading the responses was worth more than filing them. The semantics report named one trigger; the
+maintainer identified three, and two of them were still live in our own workaround. That is now
+fixed and tested.

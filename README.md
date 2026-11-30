@@ -329,8 +329,8 @@ split between `joernio/joern` and `joernio/astgen-monorepo`.
 
 | Change | Where it goes |
 | ------ | ------------- |
-| Bug or improvement in an upstream frontend | Pull request to `joernio/joern` first. A patched copy lands here only while such a PR is pending or was declined |
-| New language | Built here, offered upstream once it reaches the maturity upstream calls "Medium". Solidity is the first |
+| Bug or improvement in an upstream frontend | Reported to `joernio/joern` first, with a reproduction. A workaround lands here only while a fix is pending. [Five filed so far](docs/upstream/README.md): two fixed upstream within a day, two open, one declined |
+| New language | Built here and offered upstream. Solidity was offered and [declined on maintainer capacity](docs/upstream/solidity2cpg-proposal.md), with the out-of-tree arrangement endorsed instead, so it stays here |
 | Framework models, taint rules, semantics | Here. Semantics for widely used libraries are candidates for Joern's `DefaultSemantics` |
 | CPG schema or query engine | The only reason to fork, and it would mean forking `codepropertygraph` too. Decided case by case |
 

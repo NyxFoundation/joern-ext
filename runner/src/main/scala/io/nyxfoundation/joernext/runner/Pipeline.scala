@@ -324,16 +324,33 @@ object Pipeline {
     DefaultSemantics().after(FullNameSemantics.fromList(all))
   }
 
-  /** Replaces blank lines with a comment before parsing.
+  /** Trims every line and replaces blank ones with a comment before parsing.
     *
     * Joern's semantics grammar lets a mapping's destination carry an optional argument name in quotes (`dst: argIdx
-    * (argName)?`), and its lexer turns two consecutive newlines into skippable whitespace rather than a newline token.
-    * A blank line after a mapping therefore leaves nothing between that mapping and the next entry, so the parser reads
-    * the next entry's quoted name as the destination's argument name and the entry is silently lost. A comment line
-    * keeps a single newline in the token stream, which ends the mapping.
+    * (argName)?`), and its lexer puts `\n` inside the `WHITESPACE` token. A line break followed by any further
+    * whitespace is therefore consumed as a single skippable token, leaving nothing between a mapping and the next
+    * entry: the parser reads that entry's quoted name as the destination's argument name and the entry is silently
+    * lost.
+    *
+    * Three shapes trigger it, and the first report of this only caught one of them (joernio/joern#6594, where the
+    * maintainer identified the broader cause):
+    *
+    *   - a blank line after a mapping
+    *   - trailing whitespace after a mapping, even a single space or tab
+    *   - an indented next entry
+    *
+    * Trimming each line removes the trailing and leading whitespace, and a `#` keeps a single newline in the token
+    * stream where a blank line was. Indentation and blank lines are not meaningful in this DSL, so nothing is lost.
+    * Fixed upstream in joernio/joern#6599 by removing `\n` from `WHITESPACE`; this stays until a release carries it,
+    * and costs nothing afterwards.
     */
   private[runner] def normalizeSemantics(text: String): String =
-    text.linesIterator.map(line => if (line.isBlank) "#" else line).mkString("\n") + "\n"
+    text.linesIterator
+      .map { line =>
+        val trimmed = line.trim
+        if (trimmed.isEmpty) "#" else trimmed
+      }
+      .mkString("\n") + "\n"
 
   private def asRegexWhenPatternLike(semantic: FlowSemantic): FlowSemantic = {
     val name = semantic.methodFullName

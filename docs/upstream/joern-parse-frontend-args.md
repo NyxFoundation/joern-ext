@@ -4,6 +4,8 @@
 - **Affects**: Joern 4.0.695
 - **Severity**: `joern-parse` cannot be used with any frontend argument on languages whose
 - **Filed**: [joernio/joern#6595](https://github.com/joernio/joern/issues/6595)
+- **Outcome**: confirmed and **fixed upstream** in
+  [#6600](https://github.com/joernio/joern/pull/6600), merged 2026-11-30. Not yet in a release.
   post-processing layer parses a config, PHP among them.
 
 ## What happens
@@ -44,11 +46,13 @@ are the only difference.
 `--exclude-regex` is not special: any frontend option reproduces it, because the post-processing
 config shares no options with the frontend config.
 
-## Suggested fix
+## How it was actually fixed
 
-`applyPostProcessingPasses` should receive only the arguments that belong to the post-processing
-layer, or an empty list when the caller supplied none. Frontend arguments and post-processing
-arguments are different grammars and should not share one list.
+Not by splitting the argument lists, which is what the report suggested. The maintainer kept one list
+and made `PhpCpgGenerator`'s parse lenient instead, because the frontend and the post-processing
+layer genuinely share some options (`--type-stubs-file`, the type-recovery flags) and the generator
+needs to read them from the same place. Every other post-processing config was already lenient, so
+PHP was the only affected frontend.
 
 ## Workaround in use here
 
