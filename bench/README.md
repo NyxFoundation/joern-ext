@@ -36,7 +36,7 @@ Rules:
   are placeholders to be replaced with a tag once a baseline is recorded.
 - `results/*.json` are not committed; summarise them in this file or a report.
 
-## Baseline (2026-11-30, Joern 4.0.695, joern-ext 0.9.0, no dependency download)
+## Baseline (2026-11-30, Joern 4.0.695, joern-ext 0.9.0+, no dependency download)
 
 | project | language | files | methods | calls | call resolution | named | type recovery | linked by name | entry points | sources | sinks | findings | sec |
 | ------- | -------- | ----: | ------: | ----: | --------------: | ----: | ------------: | -------------: | -----------: | ------: | ----: | -------: | --: |
@@ -44,17 +44,17 @@ Rules:
 | solmate v7 | SOLIDITY | 23 | 195 | 484 | 1.00 | 1.00 | 0.92 | 0 | 85 | 81 | 7 | 4 | 3 |
 | uniswap-v2-core v1.0.1 | SOLIDITY | 12 | 132 | 136 | 0.99 | 0.99 | 0.94 | 9 | 35 | 16 | 2 | 4 | 2 |
 | damn-vulnerable-defi v4.1.0 | SOLIDITY | 53 | 711 | 675 | 0.74 | 0.75 | 0.88 | 14 | 229 | 169 | 6 | 5 | 3 |
-| railsgoat main | RUBYSRC | 97 | 390 | 814 | 0.11 | 0.70 | 0.55 | 0 | 47 | 106 | 105 | 66 | 6 |
+| railsgoat main | RUBYSRC | 97 | 390 | 814 | 0.11 | 0.70 | 0.55 | 0 | 47 | 106 | 105 | 23 | 6 |
 | pygoat v3.0.0 | PYTHONSRC | 114 | 854 | 2605 | 0.12 | 0.85 | 0.63 | 3 | 194 | 175 | 106 | 22 | 4 |
 | fastapi-template 0.12.0 | PYTHONSRC | 28 | 165 | 497 | 0.04 | 0.98 | 0.77 | 0 | 23 | 0 | 23 | 7 | 2 |
-| webgoat v2023.8 | JAVASRC | 257 | 1363 | 4215 | 0.44 | 0.78 | 0.98 | 54 | 180 | 234 | 114 | 81 | 21 |
-| nodegoat v1.4 | JSSRC | 19 | 117 | 261 | 0.08 | 0.66 | 0.47 | 18 | 20 | 28 | 46 | 109 | 3 |
-| webgoat.net main | CSHARPSRC | 85 | 403 | 1776 | 0.18 | 0.62 | 0.89 | 28 | 90 | 19 | 171 | 29 | 9 |
+| webgoat v2023.8 | JAVASRC | 257 | 1363 | 4215 | 0.44 | 0.78 | 0.98 | 54 | 180 | 234 | 114 | 49 | 21 |
+| nodegoat v1.4 | JSSRC | 19 | 117 | 261 | 0.08 | 0.66 | 0.47 | 18 | 20 | 28 | 46 | 89 | 3 |
+| webgoat.net main | CSHARPSRC | 85 | 403 | 1776 | 0.18 | 0.62 | 0.89 | 28 | 90 | 19 | 171 | 26 | 9 |
 | rustlings v6.5.0 | RUST | 24 | 332 | 1833 | 0.19 | 0.99 | 0.98 | 0 | 0 | 0 | 86 | 0 | 8 |
 | axum-examples axum-v0.8.9 | RUST | 60 | 545 | 7239 | 0.02 | 0.99 | 0.99 | 0 | 100 | 78 | 13 | 9 | 18 |
 | actix-examples main | RUST | 16 | 84 | 547 | 0.04 | 0.99 | 1.00 | 0 | 17 | 0 | 9 | 0 | 20 |
 | ktor-samples main | KOTLIN | 125 | 1598 | 3132 | 0.11 | 0.21 | 0.48 | 206 | 121 | 159 | 209 | 98 | 13 |
-| dvwa 2.5 | PHP | 162 | 343 | 3310 | 0.20 | 0.97 | 0.69 | 4 | 90 | 593 | 466 | 111 | 6 |
+| dvwa 2.5 | PHP | 162 | 343 | 3310 | 0.20 | 0.97 | 0.69 | 4 | 90 | 593 | 466 | 100 | 6 |
 | laravel-skeleton v13.11.0 | PHP | 25 | 58 | 447 | 0.01 | 1.00 | 0.98 | 0 | 1 | 0 | 4 | 0 | 3 |
 
 Reading: `named` is the share of calls whose callee is known by full name (library stubs included);
@@ -155,6 +155,42 @@ Note on reading `call resolution` here: it can *fall* while the graph improves
 with the dependency code, which is mostly stubs. `named` and `findings` are the
 honest columns when dependencies are in the CPG; `stats.json` also carries a
 `projectOnly` section with the numbers for the project's own files.
+
+## Cutting 18% of findings without losing one (2026-11-30)
+
+A finding costs a reviewer attention, so the count only means something if each one is worth opening.
+Reading them showed two classes that were not.
+
+**Flows that start from a parameter which cannot carry attacker input.** Every parameter of an
+externally reachable method was treated as a possible flow start. That is right for a handler's
+request arguments and wrong for the object itself, or for the response and continuation a web
+framework passes alongside it. The top four parameter names starting flows across the corpus were
+`this` (55), `res` (38), `self` (37) and `next` (9) — **139 of 594 findings**, and a flow from `res`
+into `res.render(...)` says nothing at all.
+
+`SourcesAndSinks.isPlumbingParameter` now skips them, with one guard that keeps it safe: a parameter
+that already carries its own `SOURCE` tag is never skipped, so a Spring `@RequestParam String
+response` still counts.
+
+**A name that means two unrelated things.** The Ruby file-sink rule matched `require`, which caught
+`params.require(:field)` — Rails Strong Parameters, not a file read. That was every false positive
+the rule produced on railsgoat. `CallRule` gained an `excludePattern`, because a positive pattern
+cannot express "every `require` except that one".
+
+| | findings |
+| --- | --: |
+| before | 594 |
+| after | **485** |
+| railsgoat alone | 66 → 23 |
+| webgoat | 81 → 49 |
+| nodegoat | 109 → 89 |
+| dvwa | 111 → 100 |
+
+**Nothing known was lost.** Checked against the deliberate vulnerabilities these corpora exist to
+carry: WebGoat still reports `@RequestParam String password_login` reaching `statement.executeQuery()`
+(20 findings from `@RequestParam` in total), NodeGoat still reports its 9 `eval` flows, DVWA still
+reports its 8 `mysqli_query` flows, and the Solidity projects are unchanged. The only Ruby file sink
+left on railsgoat is `send_file`, which is the real one.
 
 ## Source and sink rule review (2026-11-30)
 

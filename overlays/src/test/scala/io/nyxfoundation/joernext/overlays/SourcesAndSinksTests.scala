@@ -12,6 +12,49 @@ class SourcesAndSinksTests extends AnyWordSpec with Matchers {
 
   private def values(cpg: Cpg, name: String): List[String] = cpg.tag.nameExact(name).value.l.distinct.sorted
 
+  "the entry-point parameter filter" should {
+    // 139 of 594 findings across the bench corpus started from one of these before it existed.
+    "skip the object and the framework's own response and continuation" in {
+      List("this", "self", "res", "response", "next", "callback", "done", "This", "RES").foreach { name =>
+        withClue(s"$name ") {
+          SourcesAndSinks.isPlumbingParameter(name, hasOwnSourceTag = false) shouldBe true
+        }
+      }
+    }
+
+    "keep anything a rule already recognised as input, however it is named" in {
+      // a Spring `@RequestParam String response` carries its own SOURCE tag
+      SourcesAndSinks.isPlumbingParameter("response", hasOwnSourceTag = true) shouldBe false
+    }
+
+    "keep ordinary parameters" in {
+      List("req", "request", "id", "name", "to", "amount").foreach { name =>
+        withClue(s"$name ") {
+          SourcesAndSinks.isPlumbingParameter(name, hasOwnSourceTag = false) shouldBe false
+        }
+      }
+    }
+  }
+
+  "the Ruby file sink rule" should {
+    // `require` means two unrelated things in a Rails codebase and only one of them is a sink.
+    "tag send_file but not params.require" in {
+      FrontendFixtures.rubyCpg(Map("downloads_controller.rb" -> """class DownloadsController < ApplicationController
+            |  def create
+            |    params.require(:field)
+            |    send_file(params[:path])
+            |  end
+            |end
+            |""".stripMargin)) { cpg =>
+        run(cpg)
+        cpg.call.nameExact("send_file").where(_.tag.nameExact(SourcesAndSinks.SinkTag)).size shouldBe 1
+        withClue("params.require(:field) is Strong Parameters, and was every false positive this rule had ") {
+          cpg.call.nameExact("require").where(_.tag.nameExact(SourcesAndSinks.SinkTag)).size shouldBe 0
+        }
+      }
+    }
+  }
+
   "Python sources and sinks" should {
     "tag request members and dangerous calls" in {
       FrontendFixtures.pythonCpg(Map("views.py" -> """import os, subprocess, pickle

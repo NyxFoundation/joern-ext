@@ -18,10 +18,44 @@ object SourcesAndSinks {
   val SourceTag = "SOURCE"
   val SinkTag   = "SINK"
 
+  /** Parameters of an entry point that carry framework plumbing rather than attacker input.
+    *
+    * Every parameter of an externally reachable method is treated as a possible flow start, which is right for a
+    * handler's request arguments and wrong for the object itself (`this`, `self`) or for the response and continuation
+    * a web framework passes alongside it (`res`, `next`). A flow from `res` into `res.render(...)` says nothing.
+    * Measured across the bench corpus, 139 of 594 findings started from one of these.
+    *
+    * A parameter is only skipped when nothing else marks it as a source: a Spring `@RequestParam String response`
+    * carries its own SOURCE tag from a ParameterRule and is kept, so the exclusion cannot hide a real input.
+    */
+  val PlumbingParameterNames: Set[String] =
+    Set("this", "self", "res", "response", "next", "callback", "done")
+
+  /** Whether a parameter of an entry point should be skipped as a flow start.
+    *
+    * `hasOwnSourceTag` is the escape hatch that keeps this safe: a parameter a rule already recognised as input is
+    * never skipped, however it is named.
+    */
+  def isPlumbingParameter(name: String, hasOwnSourceTag: Boolean): Boolean =
+    !hasOwnSourceTag && PlumbingParameterNames.contains(name.toLowerCase)
+
   /** A rule matches calls by name (and optionally by a regex on the receiver/code) or identifiers by name. */
   sealed trait Rule { def category: String; def what: String }
-  final case class CallRule(category: String, what: String, names: Set[String], codePattern: Option[Regex] = None)
-      extends Rule
+
+  /** @param codePattern
+    *   when set, the call matches only if the receiver, the method full name or the call's own text matches it
+    * @param excludePattern
+    *   when set, the call is skipped if any of those matches it. A name alone is often ambiguous across a language's
+    *   idioms — Ruby's `params.require(:field)` is Strong Parameters, not a file include — and a positive pattern
+    *   cannot express "every `require` except that one".
+    */
+  final case class CallRule(
+    category: String,
+    what: String,
+    names: Set[String],
+    codePattern: Option[Regex] = None,
+    excludePattern: Option[Regex] = None
+  ) extends Rule
   final case class IdentifierRule(category: String, what: String, names: Set[String]) extends Rule
 
   /** field accesses such as `msg.sender`, `request.GET`, `req.body` */
@@ -244,7 +278,11 @@ object SourcesAndSinks {
       CallRule(
         "file",
         "filesystem",
-        Set("open", "read", "write", "readlines", "send_file", "render_to_string", "load", "require")
+        Set("open", "read", "write", "readlines", "send_file", "render_to_string", "load", "require"),
+        // `params.require(:field)` is Rails Strong Parameters and `Marshal.load`/`YAML.load` are covered by the
+        // deserialize rule below. Neither is a file read, and `params.require` alone accounted for every false
+        // positive this rule produced on railsgoat.
+        excludePattern = Some(r("(?s)(params|parameters|Marshal|YAML|Psych|Oj|JSON)[.)]"))
       ),
       CallRule(
         "deserialize",
@@ -821,11 +859,13 @@ class SourceSinkTagPass(cpg: Cpg) extends CpgPass(cpg) {
       val parameters  = cpg.method.filterNot(_.isExternal).parameter.l
 
       def applyRule(rule: Rule, tagName: String): Unit = rule match {
-        case CallRule(_, _, names, pattern) =>
+        case CallRule(_, _, names, pattern, exclude) =>
           calls
-            .filter(c =>
-              names.contains(c.name) && pattern.forall(p => matchCandidates(c).exists(p.findFirstIn(_).isDefined))
-            )
+            .filter { c =>
+              names.contains(c.name) &&
+              pattern.forall(p => matchCandidates(c).exists(p.findFirstIn(_).isDefined)) &&
+              !exclude.exists(p => matchCandidates(c).exists(p.findFirstIn(_).isDefined))
+            }
             .foreach(tag(_, tagName, rule))
         case IdentifierRule(_, _, names) =>
           identifiers.filter(i => names.contains(i.name)).foreach(tag(_, tagName, rule))

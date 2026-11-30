@@ -3,7 +3,8 @@ package io.nyxfoundation.joernext.runner
 import io.joern.dataflowengineoss.language.*
 import io.joern.dataflowengineoss.queryengine.EngineContext
 import io.shiftleft.codepropertygraph.generated.Cpg
-import io.shiftleft.codepropertygraph.generated.nodes.{AstNode, Call, CfgNode, Expression, Method}
+import io.nyxfoundation.joernext.overlays.SourcesAndSinks
+import io.shiftleft.codepropertygraph.generated.nodes.{AstNode, Call, CfgNode, Expression, Method, MethodParameterIn}
 import io.shiftleft.semanticcpg.language.*
 
 /** The question this project exists to answer, as one command: does attacker-controlled data reach a dangerous call?
@@ -20,8 +21,12 @@ object Flows {
 
   def compute(cpg: Cpg, language: String, options: Options)(using EngineContext): ujson.Obj = {
     val sourceNodes = taggedCfgNodes(cpg, "SOURCE")
-    val entryParams = cpg.method.where(_.tag.nameExact("ENTRY_POINT")).parameter.l
-    val sinkCalls   = cpg.tag.nameExact("SINK").l.flatMap(_._taggedByIn.l).collect { case c: Call => c }.distinct
+    val entryParams = cpg.method
+      .where(_.tag.nameExact("ENTRY_POINT"))
+      .parameter
+      .filterNot(isPlumbing)
+      .l
+    val sinkCalls = cpg.tag.nameExact("SINK").l.flatMap(_._taggedByIn.l).collect { case c: Call => c }.distinct
 
     val paths = sinkCalls.iterator.argument
       .reachableByFlows(sourceNodes.iterator, entryParams.iterator)
@@ -67,6 +72,12 @@ object Flows {
 
   /** A frontend leaves `lineNumber` empty on nodes it synthesised, so a place can carry a null line. */
   private def lineOf(place: ujson.Value): Double = place("line").numOpt.getOrElse(-1.0)
+
+  /** `res`, `next`, `this` and friends are not attacker input; see SourcesAndSinks.PlumbingParameterNames. A parameter
+    * that carries its own SOURCE tag is kept regardless, so a real input named `response` still counts.
+    */
+  private def isPlumbing(parameter: MethodParameterIn): Boolean =
+    SourcesAndSinks.isPlumbingParameter(parameter.name, hasOwnSourceTag = parameter.tag.nameExact("SOURCE").nonEmpty)
 
   private def taggedCfgNodes(cpg: Cpg, tag: String): List[CfgNode] =
     cpg.tag.nameExact(tag).l.flatMap(_._taggedByIn.l).collect { case n: CfgNode => n }.distinct
