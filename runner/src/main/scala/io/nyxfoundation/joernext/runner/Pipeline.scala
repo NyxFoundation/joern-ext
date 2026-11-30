@@ -65,6 +65,9 @@ object Pipeline {
           Files.writeString(outDir.resolve("stats.json"), ujson.write(stats, indent = 2))
         }
         0
+      case "tags" =>
+        Using.resource(CpgBasedTool.loadFromFile(config.cpgPath))(Tags.print(_, config.tagName, config.samples))
+        0
       case other =>
         System.err.println(s"unknown command: $other")
         2

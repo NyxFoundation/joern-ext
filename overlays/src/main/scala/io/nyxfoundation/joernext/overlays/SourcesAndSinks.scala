@@ -329,14 +329,13 @@ object SourcesAndSinks {
           "unlinkSync",
           "readdir",
           "sendFile",
-          "download",
-          "render"
+          "download"
         )
       ),
       CallRule(
         "xss",
         "html",
-        Set("send", "write", "end", "innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "html")
+        Set("send", "write", "end", "innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "html", "render")
       ),
       CallRule(
         "ssrf",
@@ -435,7 +434,12 @@ object SourcesAndSinks {
           "transferTo",
           "getResourceAsStream"
         ),
-        Some(r("(?s)(File|Path|Files|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile)"))
+        // anchored on the declaring class, so that a `FileTemplateResolver` is not mistaken for a file write
+        Some(
+          r(
+            """(?s)(^|\.)(File|Files|Paths|Path|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile)\."""
+          )
+        )
       ),
       CallRule(
         "deserialize",
@@ -761,23 +765,27 @@ object SourcesAndSinks {
         Set("block"),
         Set("timestamp", "number", "coinbase", "difficulty", "prevrandao", "basefee", "blockhash")
       ),
-      CallRule("input", "calldata", Set("decode", "calldataload"), Some(r("(?s)(abi\\.decode|calldataload)")))
+      CallRule("input", "calldata", Set("decode"), Some(r("(?s)<builtin>\\.abi\\.decode"))),
+      CallRule("input", "calldata", Set("calldataload"), Some(r("(?s)<yul>\\.")))
     ),
     sinks = List(
+      // value transfer and arbitrary external calls, as solidity2cpg lowers them
       CallRule(
         "call",
         "external-call",
         Set("call", "delegatecall", "staticcall", "send", "transfer"),
-        Some(r("(?s)<builtin>\\.address\\.|\\.(call|delegatecall|staticcall|send|transfer)\\b"))
+        Some(r("(?s)<builtin>\\.address\\."))
       ),
+      // the same instructions written in assembly; `<yul>.` keeps this from re-tagging the calls above
       CallRule(
         "call",
         "yul",
-        Set("call", "delegatecall", "callcode", "staticcall", "sstore", "create", "create2", "selfdestruct"),
-        Some(r("(?s).*"))
+        Set("call", "delegatecall", "callcode", "staticcall", "create", "create2"),
+        Some(r("(?s)<yul>\\."))
       ),
+      // a raw storage write bypasses every check the compiler would have emitted
+      CallRule("storage", "yul-sstore", Set("sstore"), Some(r("(?s)<yul>\\."))),
       CallRule("selfdestruct", "selfdestruct", Set("selfdestruct", "suicide")),
-      CallRule("assembly", "mstore", Set("mstore", "mstore8"), Some(r("(?s).*"))),
       CallRule("ether", "value", Set("<init>"), Some(r("(?s)new .*\\{value")))
     )
   )
@@ -836,7 +844,8 @@ class SourceSinkTagPass(cpg: Cpg) extends CpgPass(cpg) {
     */
   private def matchCandidates(call: Call): List[String] = {
     val receiver = call.argument.find(_.argumentIndex == 0).map(_.code + ".").toList
-    val owner    = Option(call.methodFullName).filterNot(_.startsWith("<")).toList
+    // `<builtin>.address.call` and `<yul>.sstore` are how solidity2cpg names its lowerings, so keep them
+    val owner = Option(call.methodFullName).toList
     receiver ++ owner ++ List(call.code)
   }
 }

@@ -30,6 +30,8 @@ object Main {
     excludeRegex: Option[String] = None,
     frontendArgs: Seq[String] = Nil,
     nameLinking: Boolean = true,
+    tagName: Option[String] = None,
+    samples: Int = 3,
     withDependencies: Boolean = false,
     dependenciesPath: Option[String] = None
   )
@@ -101,6 +103,16 @@ object Main {
         .action((_, c) => c.copy(command = "export"))
         .text("export graphs of an enriched cpg.bin")
         .children((Seq(opt[String]("cpg").required().action((x, c) => c.copy(cpgPath = x))) ++ common)*),
+      cmd("tags")
+        .action((_, c) => c.copy(command = "tags"))
+        .text("list what the overlays tagged, with sample call sites, to review the rules against real code")
+        .children(
+          opt[String]("cpg").required().action((x, c) => c.copy(cpgPath = x)),
+          opt[String]("tag")
+            .action((x, c) => c.copy(tagName = Some(x)))
+            .text("only this tag: ENTRY_POINT, SOURCE, SINK, CALL_LINKED_BY_NAME, ..."),
+          opt[Int]("samples").action((x, c) => c.copy(samples = x)).text("sample sites per tag value (default 3)")
+        ),
       cmd("stats")
         .action((_, c) => c.copy(command = "stats"))
         .text("print the stats of a cpg.bin as JSON")

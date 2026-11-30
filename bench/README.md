@@ -89,3 +89,26 @@ Conclusion: dependency intake is cheap for PHP and Java (stubs with real signatu
 data-flow engine's semantics can use) and expensive with little return for Python today. For Rust the
 lever is the frontend's macro support, an upstream topic. `stats.json` carries a `projectOnly` section
 with the numbers for the project's own files whenever dependencies are part of the CPG.
+
+## Source and sink rule review (2026-11-30)
+
+The rules match on names and code patterns, so the only way to know they are right is to read what
+they matched. `joern-ext tags --cpg <cpg.bin> --tag SINK --samples 2` prints every tag value with
+sample sites; these are the defects that review found and what was done about them.
+
+| Finding | Where | Fix |
+| ------- | ----- | --- |
+| `mstore`/`mstore8` tagged as a sink, 69 of 108 Solidity sinks on OpenZeppelin | every assembly block writes memory; it is not a sink by itself | rule removed, `sstore` kept as `solidity:storage:yul-sstore` |
+| The same external call tagged twice, as `call:external-call` and `call:yul` | the Yul rule had an unrestricted pattern | the Yul rule is anchored on the `<yul>.` prefix solidity2cpg emits |
+| `FileTemplateResolver` tagged as a file sink, 20 of 48 on WebGoat | the pattern matched `File` anywhere in the name | anchored on the declaring class (`(^\|\.)(File\|Files\|Paths\|...)\.`) |
+| `res.render(...)` tagged as a file sink, 23 of 46 on NodeGoat | `render` was in the `fs` set | moved to `javascript:xss:html`, where a template render belongs |
+| Every ActiveRecord model tagged as a Rails entry point, 21 of 68 on railsgoat | the controller base set contained the bare `Base`, which matches `ActiveRecord::Base` | only `ApplicationController` and `ActionController::Base`/`::API` count |
+| One PHP entry point per superglobal *occurrence*, 296 on DVWA | a script reading `$_GET` ten times was ten entry points | one per file and superglobal, so DVWA reports 90 |
+
+After the review the Solidity sinks on OpenZeppelin are 26 and every one is an external call, a Yul
+call or a raw storage write. The counts in the table above are the post-review numbers.
+
+Two things the review deliberately did not change: a sink tag is a *candidate*, not a finding, so
+`redirect(url_for("dashboard"))` with a constant argument stays tagged and the taint query decides;
+and FastAPI and actix report no `SOURCE` tags because their input arrives as typed parameters, which
+a query reaches through `entryPoint.parameter` rather than a tag.

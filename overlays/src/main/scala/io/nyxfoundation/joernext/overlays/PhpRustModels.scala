@@ -69,12 +69,16 @@ object PhpWebModel extends FrameworkModel {
         (m, s"php:public ${controller.name}.${m.name}")
       }
     }
-    val scripts = cpg.identifier.filter(i => Superglobals.contains(i.name)).l.flatMap { ident =>
-      val file = ident.file.name.headOption
-      file.toList.flatMap(f =>
-        cpg.method.nameExact("<global>").filter(_.filename == f).l.map(m => (m, s"php:script $$${ident.name}"))
-      )
-    }
+    // one entry point per file and superglobal: a script that reads `$_GET` twice is still one entry point
+    val globalsByFile = cpg.method.nameExact("<global>").l.groupBy(_.filename)
+    val scripts       = cpg.identifier
+      .filter(i => Superglobals.contains(i.name))
+      .l
+      .flatMap(ident => ident.file.name.headOption.map(_ -> ident.name))
+      .distinct
+      .flatMap { case (file, superglobal) =>
+        globalsByFile.getOrElse(file, Nil).map(method => (method, s"php:script $$$superglobal"))
+      }
     (laravel ++ symfony ++ actions ++ scripts).iterator
   }
 }

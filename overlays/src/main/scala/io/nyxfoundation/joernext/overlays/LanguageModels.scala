@@ -111,8 +111,8 @@ private[overlays] object ModelSupport {
 object RailsModel extends FrameworkModel {
   override val name = "rails"
 
-  private val ControllerBases =
-    Set("ApplicationController", "ActionController::Base", "ActionController::API", "Base", "API")
+  // deliberately not the bare `Base`/`API`: every ActiveRecord model inherits from `ActiveRecord::Base`
+  private val ControllerBases = Set("ApplicationController", "ActionController::Base", "ActionController::API")
   private val Verbs           = Set("get", "post", "put", "patch", "delete", "match")
   private val ResourceActions = List("index", "show", "new", "create", "edit", "update", "destroy")
 
