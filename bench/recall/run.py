@@ -32,6 +32,13 @@ WORK = pathlib.Path(os.environ.get("RECALL_WORK", HERE / "work"))
 # vulnerability, so those paths do not count as a hit.
 TEST_MARKERS = ("test/", "tests/", "spec/", "_test.", "_spec.", ".test.", ".spec.", "fixtures/")
 
+# Analysing a whole Rails application is not possible at any budget worth spending: discourse is 9275
+# Ruby files, and upstream's RubyTypeRecovery had not finished its first iteration after 36 minutes.
+# Scoped to the application's own code it completes in 14. Every Ruby file these advisories touch is
+# inside that scope, so the targets are still reachable -- but the confound is real and is recorded
+# on each result, because a scoped run and a whole-tree run are not the same measurement.
+SCOPES = {"discourse/discourse": ["app", "lib"]}
+
 
 def is_source(path: str) -> bool:
     low = path.lower()
@@ -111,10 +118,21 @@ def main() -> int:
             results.append({**c, "outcome": "skipped-tests-only"})
             continue
         src, out = WORK / "src", WORK / "out"
+        scope = SCOPES.get(c["repo"]) if c["language"] == "RUBYSRC" else None
         started = time.time()
         try:
             checkout(c["repo"], c["parent"], src)
-            report = analyse(src, out, c["language"], args.timeout)
+            analysed_root = src
+            if scope:
+                scoped = WORK / "scoped"
+                shutil.rmtree(scoped, ignore_errors=True)
+                scoped.mkdir(parents=True)
+                for d in scope:
+                    if (src / d).exists():
+                        shutil.copytree(src / d, scoped / d)
+                analysed_root = scoped
+                print(f"   scoped to {'/'.join(scope)} (see SCOPES)")
+            report = analyse(analysed_root, out, c["language"], args.timeout)
         except subprocess.TimeoutExpired:
             print("   timed out")
             results.append({**c, "outcome": "timeout"})
@@ -155,7 +173,7 @@ def main() -> int:
             **c, "outcome": outcome, "matched_files": hits, "matched_at_sink": sink_hits,
             "wanted_files": wanted, "findings": len(report["results"]),
             "files_with_findings": len(hit_files), "files_analysed": analysed, "selectivity": selectivity,
-            "note": report.get("note"), "seconds": round(time.time() - started),
+            "note": report.get("note"), "scope": scope, "seconds": round(time.time() - started),
         })
         json.dump(results, open(args.out, "w"), indent=2)
 

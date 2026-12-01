@@ -149,6 +149,11 @@ object SourcesAndSinks {
     Set("PYTHONSRC", "PYTHON"),
     "python",
     sources = List(
+      // An archive's own member names are attacker-controlled when the archive is: `../../etc/cron.d`
+      // as a tar entry is Zip Slip, and the path it builds is the bug. Narrow on purpose -- these are
+      // the tarfile/zipfile APIs and nothing else, so it cannot flood the way "any file read" would.
+      CallRule("input", "archive", Set("namelist", "infolist", "getmembers", "getnames", "entries")),
+      MemberRule("input", "archive-member", Set("member", "entry", "info", "zi", "ti"), Set("name", "filename")),
       MemberRule(
         "request",
         "request",
@@ -199,6 +204,27 @@ object SourcesAndSinks {
       ),
       CallRule("code", "eval", Set("eval", "exec", "compile", "__import__", "import_module")),
       CallRule("file", "open", Set("open", "remove", "unlink", "rmtree", "send_file", "send_from_directory")),
+      // The write side of a path, which is what Zip Slip actually reaches: an archive member name
+      // decides where a file lands. Without these the source was tagged and had nowhere to flow to.
+      CallRule(
+        "file",
+        "write-path",
+        Set(
+          "copyfile",
+          "copy",
+          "copy2",
+          "copytree",
+          "move",
+          "rename",
+          "replace",
+          "makedirs",
+          "mkdir",
+          "extract",
+          "extractall",
+          "write_bytes",
+          "write_text"
+        )
+      ),
       CallRule(
         "deserialize",
         "pickle",
