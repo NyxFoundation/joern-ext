@@ -21,19 +21,19 @@
 "^org\.springframework\.security\.crypto\..*\.encode:.*$"
 
 # --- string and collection operations: taint reaches the result -----------------------------------
-"^java\.lang\.String\.(trim|strip|stripLeading|stripTrailing|toLowerCase|toUpperCase|substring|concat|replace|replaceAll|replaceFirst|intern|repeat|formatted|toCharArray|getBytes|chars|lines|split|join|format|valueOf|copyValueOf):.*$" PASSTHROUGH
-"^java\.lang\.StringBuilder\.(append|insert|replace|toString|reverse):.*$" PASSTHROUGH
-"^java\.lang\.StringBuffer\.(append|insert|replace|toString|reverse):.*$" PASSTHROUGH
-"^java\.lang\.String\.<init>:.*$" PASSTHROUGH
-"^java\.util\.Base64\$(Encoder|Decoder)\.(encode|encodeToString|decode):.*$" PASSTHROUGH
-"^java\.net\.URLDecoder\.decode:.*$" PASSTHROUGH
-"^java\.util\.Optional\.(of|ofNullable|get|orElse|orElseGet|map|filter|ifPresent):.*$" PASSTHROUGH
-"^java\.util\.(List|Set|Collection|Map|ArrayList|HashMap|HashSet|LinkedList)\.(add|addAll|put|putAll|get|getOrDefault|set|toArray|stream|values|keySet|entrySet|iterator):.*$" PASSTHROUGH
-"^java\.util\.stream\.(Stream|Collectors)\..*$" PASSTHROUGH
-"^java\.util\.Arrays\.(asList|copyOf|copyOfRange|stream|toString):.*$" PASSTHROUGH
-"^java\.io\.BufferedReader\.(readLine|lines|read):.*$" PASSTHROUGH
-"^com\.fasterxml\.jackson\.databind\.ObjectMapper\.(readValue|writeValueAsString|convertValue|readTree):.*$" PASSTHROUGH
-"^com\.google\.gson\.Gson\.(toJson|fromJson):.*$" PASSTHROUGH
+"^java\.lang\.String\.(trim|strip|stripLeading|stripTrailing|toLowerCase|toUpperCase|substring|concat|replace|replaceAll|replaceFirst|intern|repeat|formatted|toCharArray|getBytes|chars|lines|split|join|format|valueOf|copyValueOf):.*$" 0->-1 1->-1 2->-1 3->-1
+"^java\.lang\.StringBuilder\.(append|insert|replace|toString|reverse):.*$" 0->-1 1->-1 2->-1 3->-1
+"^java\.lang\.StringBuffer\.(append|insert|replace|toString|reverse):.*$" 0->-1 1->-1 2->-1 3->-1
+"^java\.lang\.String\.<init>:.*$" 0->-1 1->-1 2->-1 3->-1
+"^java\.util\.Base64\$(Encoder|Decoder)\.(encode|encodeToString|decode):.*$" 0->-1 1->-1 2->-1 3->-1
+"^java\.net\.URLDecoder\.decode:.*$" 0->-1 1->-1 2->-1 3->-1
+"^java\.util\.Optional\.(of|ofNullable|get|orElse|orElseGet|map|filter|ifPresent):.*$" 0->-1 1->-1 2->-1 3->-1
+"^java\.util\.(List|Set|Collection|Map|ArrayList|HashMap|HashSet|LinkedList)\.(add|addAll|put|putAll|get|getOrDefault|set|toArray|stream|values|keySet|entrySet|iterator):.*$" 0->-1 1->-1 2->-1 3->-1
+"^java\.util\.stream\.(Stream|Collectors)\..*$" 0->-1 1->-1 2->-1 3->-1
+"^java\.util\.Arrays\.(asList|copyOf|copyOfRange|stream|toString):.*$" 0->-1 1->-1 2->-1 3->-1
+"^java\.io\.BufferedReader\.(readLine|lines|read):.*$" 0->-1 1->-1 2->-1 3->-1
+"^com\.fasterxml\.jackson\.databind\.ObjectMapper\.(readValue|writeValueAsString|convertValue|readTree):.*$" 0->-1 1->-1 2->-1 3->-1
+"^com\.google\.gson\.Gson\.(toJson|fromJson):.*$" 0->-1 1->-1 2->-1 3->-1
 
 # --- request accessors: the request carries attacker-controlled data ------------------------------
 "^jakarta\.servlet\.http\.HttpServletRequest\.get(Parameter|ParameterValues|ParameterMap|Header|Headers|QueryString|RequestURI|RequestURL|PathInfo|Cookies|InputStream|Reader|Part|Parts|Attribute):.*$" 0->-1
@@ -63,3 +63,14 @@
 # (overlays/.../SourcesAndSinks.scala). That is what a reachability query starts from, it costs the
 # data-flow engine nothing, and `joern-ext flows` reports which arguments a flow arrived at so a
 # consumer can discard the ones that land on a handle rather than on a query or a command.
+
+# NOTE: instance methods map the receiver explicitly, and PASSTHROUGH alone is not enough.
+#
+# PASSTHROUGH maps every ARGUMENT to the return value. For an instance method the tainted value is
+# usually the receiver -- `queryString.substring(n)`, `sb.toString()`, `s.toLowerCase()` -- and
+# PASSTHROUGH leaves it out, so the result comes back clean and the flow ends there. Measured on the
+# OWASP Benchmark: 119 getQueryString cases scored exactly 0.00 recall for this one reason.
+#
+# `0->-1` is the receiver-to-return mapping these entries need. Note that changing it requires
+# REBUILDING the CPG, not just re-running a query: the reaching-def pass consults the semantics when
+# it decides which arguments are used, so the edges are baked in at build time.

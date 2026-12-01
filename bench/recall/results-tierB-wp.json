@@ -1,0 +1,134 @@
+[
+  {
+    "id": "webapp/wordpress@86378f3e8f0b",
+    "repo": "WordPress/wordpress-develop",
+    "sha": "86378f3e8f0bc63be3b4b4e8a489572e95ef6e7d",
+    "parent": "6e1f16b4220139c610bfdc55bb52f79d1e5f4236",
+    "advisory": "",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "Themes: Restrict path traversal in `locate_template()`.",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "src/wp-includes/template.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.97,
+    "classifier": "llm:openai",
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "src/wp-includes/template.php"
+    ],
+    "findings": 487,
+    "files_with_findings": 143,
+    "files_analysed": 1889,
+    "selectivity": 0.0757,
+    "note": null,
+    "scope": null,
+    "seconds": 476
+  },
+  {
+    "id": "webapp/wordpress@fe9e1b4b6bff",
+    "repo": "WordPress/wordpress-develop",
+    "sha": "fe9e1b4b6bff2e5aca84717a0084359a4f3c2d57",
+    "parent": "614beb755721476d2cf8e0519bf3237e31f617cb",
+    "advisory": "",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "Themes: Restrict path traversal in `locate_template()`.",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "src/wp-includes/template.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.97,
+    "classifier": "llm:openai",
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "src/wp-includes/template.php"
+    ],
+    "findings": 484,
+    "files_with_findings": 144,
+    "files_analysed": 2227,
+    "selectivity": 0.0647,
+    "note": null,
+    "scope": null,
+    "seconds": 564
+  },
+  {
+    "id": "webapp/wordpress@7b2dcdcb4b43",
+    "repo": "WordPress/wordpress-develop",
+    "sha": "7b2dcdcb4b43007040185bb911317487ebc57f31",
+    "parent": "4f5fec73d8873c3cd5a2392a5d591f986f871a7a",
+    "advisory": "",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "Themes: Restrict path traversal in `locate_template()`.",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "src/wp-includes/template.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.97,
+    "classifier": "llm:openai",
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "src/wp-includes/template.php"
+    ],
+    "findings": 486,
+    "files_with_findings": 128,
+    "files_analysed": 1790,
+    "selectivity": 0.0715,
+    "note": null,
+    "scope": null,
+    "seconds": 257
+  },
+  {
+    "id": "webapp/wordpress@5bf4ee31bc44",
+    "repo": "WordPress/wordpress-develop",
+    "sha": "5bf4ee31bc443aa5ea17a59758b3673f9aeb9763",
+    "parent": "41bc83f8c66e79f9714ceeb305bbed34cdb8bdcd",
+    "advisory": "",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "Themes: Restrict path traversal in `locate_template()`.",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "src/wp-includes/template.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.97,
+    "classifier": "llm:openai",
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "src/wp-includes/template.php"
+    ],
+    "findings": 481,
+    "files_with_findings": 141,
+    "files_analysed": 2586,
+    "selectivity": 0.0545,
+    "note": null,
+    "scope": null,
+    "seconds": 360
+  }
+]

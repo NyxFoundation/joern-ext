@@ -504,8 +504,21 @@ object SourcesAndSinks {
           "query",
           "queryForObject",
           "queryForList",
+          "queryForRowSet",
+          "queryForMap",
+          "queryForStream",
+          "batchUpdate",
           "update"
         )
+      ),
+      // A trust-boundary violation: user input written into the session, where later code reads it
+      // back believing it to be server-controlled.
+      CallRule("trust", "session", Set("setAttribute", "putValue"), Some(r("(?s)(ession|equest)"))),
+      CallRule(
+        "xpath",
+        "evaluate",
+        Set("evaluate", "compile", "selectNodes", "selectSingleNode"),
+        Some(r("(?s)(XPath|xpath|Node)"))
       ),
       CallRule("command", "runtime", Set("exec", "start"), Some(r("(?s)(Runtime|ProcessBuilder|getRuntime)"))),
       CallRule("code", "reflection", Set("forName", "loadClass", "invoke", "eval", "newInstance", "defineClass")),

@@ -1,0 +1,337 @@
+[
+  {
+    "id": "webapp/wordpress@86378f3e8f0b",
+    "repo": "WordPress/wordpress-develop",
+    "sha": "86378f3e8f0bc63be3b4b4e8a489572e95ef6e7d",
+    "parent": "6e1f16b4220139c610bfdc55bb52f79d1e5f4236",
+    "advisory": "",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "Themes: Restrict path traversal in `locate_template()`.",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "src/wp-includes/template.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.97,
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "src/wp-includes/template.php"
+    ],
+    "findings": 478,
+    "files_with_findings": 126,
+    "files_analysed": 1889,
+    "selectivity": 0.0667,
+    "note": null,
+    "scope": null,
+    "seconds": 258
+  },
+  {
+    "id": "webapp/wordpress@71dc4327eeb4",
+    "repo": "WordPress/wordpress-develop",
+    "sha": "71dc4327eeb4b020b8f700ebc04413b0835baddc",
+    "parent": "e1e1748542340e867aee3e708347a6fcedcd3e67",
+    "advisory": "",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "Editor: Fix Path Traversal issue on Windows in Template-Part Block.",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "src/wp-includes/functions.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.95,
+    "outcome": "hit",
+    "matched_files": [
+      "src/wp-includes/functions.php"
+    ],
+    "matched_at_sink": [
+      "src/wp-includes/functions.php"
+    ],
+    "wanted_files": [
+      "src/wp-includes/functions.php"
+    ],
+    "findings": 481,
+    "files_with_findings": 123,
+    "files_analysed": 1516,
+    "selectivity": 0.0811,
+    "note": null,
+    "scope": null,
+    "seconds": 151
+  },
+  {
+    "id": "webapp/wordpress@38e357376464",
+    "repo": "WordPress/wordpress-develop",
+    "sha": "38e357376464ba0b29be23a6036d4bf157582dce",
+    "parent": "fe2c90a9b8caeac6ce57d39c0014b99bdc80bf7f",
+    "advisory": "",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "Grouped Backports to the 6.5 branch.",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "src/wp-includes/blocks.php",
+      "src/wp-includes/formatting.php",
+      "src/wp-includes/functions.php",
+      "src/wp-includes/html-api/class-wp-html-tag-processor.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.95,
+    "outcome": "hit",
+    "matched_files": [
+      "src/wp-includes/formatting.php",
+      "src/wp-includes/functions.php"
+    ],
+    "matched_at_sink": [
+      "src/wp-includes/formatting.php",
+      "src/wp-includes/functions.php"
+    ],
+    "wanted_files": [
+      "src/wp-includes/blocks.php",
+      "src/wp-includes/formatting.php",
+      "src/wp-includes/functions.php",
+      "src/wp-includes/html-api/class-wp-html-tag-processor.php"
+    ],
+    "findings": 486,
+    "files_with_findings": 151,
+    "files_analysed": 2586,
+    "selectivity": 0.0584,
+    "note": null,
+    "scope": null,
+    "seconds": 361
+  },
+  {
+    "id": "webapp/wordpress@81d6e9e5f7e0",
+    "repo": "WordPress/wordpress-develop",
+    "sha": "81d6e9e5f7e0405b5d0c0c93bda3bca5c97432d5",
+    "parent": "bf285e8f9add8ffbb1dbc5ad62f7eede0976b119",
+    "advisory": "",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "Grouped Backports to the 5.9 branch.",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "package-lock.json",
+      "package.json",
+      "src/wp-includes/blocks.php",
+      "src/wp-includes/blocks/template-part.php",
+      "src/wp-includes/formatting.php",
+      "src/wp-includes/functions.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.9,
+    "outcome": "hit",
+    "matched_files": [
+      "src/wp-includes/formatting.php",
+      "src/wp-includes/functions.php"
+    ],
+    "matched_at_sink": [
+      "src/wp-includes/formatting.php",
+      "src/wp-includes/functions.php"
+    ],
+    "wanted_files": [
+      "package-lock.json",
+      "package.json",
+      "src/wp-includes/blocks.php",
+      "src/wp-includes/blocks/template-part.php",
+      "src/wp-includes/formatting.php",
+      "src/wp-includes/functions.php"
+    ],
+    "findings": 483,
+    "files_with_findings": 145,
+    "files_analysed": 2103,
+    "selectivity": 0.0689,
+    "note": null,
+    "scope": null,
+    "seconds": 290
+  },
+  {
+    "id": "webapp/nextcloud-server@8ab3e08d9be7",
+    "repo": "nextcloud/server",
+    "sha": "8ab3e08d9be79d86d4f860d1fe1d5e3e073b675e",
+    "parent": "08ffa6193d25582459e21b98686450b1fcb5369e",
+    "advisory": "",
+    "cwe": "CWE-79",
+    "severity": "Medium",
+    "subject": "Prevent self-xss via invalid mysql user name on install screen",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "core/templates/installation.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.97,
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "core/templates/installation.php"
+    ],
+    "findings": 350,
+    "files_with_findings": 61,
+    "files_analysed": 3326,
+    "selectivity": 0.0183,
+    "note": null,
+    "scope": null,
+    "seconds": 93
+  },
+  {
+    "id": "webapp/nextcloud-server@5fc715a9e2d2",
+    "repo": "nextcloud/server",
+    "sha": "5fc715a9e2d2284751b46a928ab402ec28c7ca08",
+    "parent": "0a72756d96cb1d85b6c0fd26189c341b75ec4f0d",
+    "advisory": "",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "fix: Adjust unit tests and protect against XSS",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "apps/dav/lib/CalDAV/InvitationResponse/InvitationResponseServer.php",
+      "apps/dav/lib/Connector/Sabre/BlockLegacyClientPlugin.php",
+      "apps/dav/lib/Connector/Sabre/ServerFactory.php",
+      "apps/dav/lib/Server.php",
+      "apps/dav/tests/unit/Connector/Sabre/BlockLegacyClientPluginTest.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.95,
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "apps/dav/lib/CalDAV/InvitationResponse/InvitationResponseServer.php",
+      "apps/dav/lib/Connector/Sabre/BlockLegacyClientPlugin.php",
+      "apps/dav/lib/Connector/Sabre/ServerFactory.php",
+      "apps/dav/lib/Server.php"
+    ],
+    "findings": 208,
+    "files_with_findings": 57,
+    "files_analysed": 4919,
+    "selectivity": 0.0116,
+    "note": null,
+    "scope": null,
+    "seconds": 101
+  },
+  {
+    "id": "webapp/moodle@ff431a76cd4c",
+    "repo": "moodle/moodle",
+    "sha": "ff431a76cd4cb5aabeb68684341d55f3c9921f17",
+    "parent": "e49f38f6d2f07a874a0b4e42803eaff0b5262a9b",
+    "advisory": "",
+    "cwe": "CWE-79",
+    "severity": "Medium",
+    "subject": "MDL-70767 feedback: Prevent xss in feedback answer text.",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "mod/feedback/classes/complete_form.php",
+      "mod/feedback/classes/responses_table.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.97,
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/moodle@547ddfa39fc5",
+    "repo": "moodle/moodle",
+    "sha": "547ddfa39fc5fad62a9e06da1aff0b94dcc35125",
+    "parent": "1621c3dfe8906841cea93f03ff5fa61f092fd16c",
+    "advisory": "",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "MDL-70622 mod_lti: Prevent xss on lti 1.3 authentication script",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "mod/lti/auth.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.95,
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/moodle@ddd7021adbc2",
+    "repo": "moodle/moodle",
+    "sha": "ddd7021adbc211f94044e7b3ea74ccbcb60b3daa",
+    "parent": "05b03a44f425a29e8da91a814dd5cf5a4db44eb7",
+    "advisory": "",
+    "cwe": "CWE-89",
+    "severity": "High",
+    "subject": "MDL-70804 mnet: Use proper DML method to get records from the table",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "auth/mnet/auth.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.95,
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/moodle@a212b1ec3e81",
+    "repo": "moodle/moodle",
+    "sha": "a212b1ec3e813b81ba0a42847babf111b309ef0c",
+    "parent": "945e79573f170a830e8b264fa88dca984383a22f",
+    "advisory": "",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "MDL-72029 lib: Prevent path traversal for clean_param with PARAM_SAFEPATH",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "lib/moodlelib.php",
+      "lib/tests/moodlelib_test.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.95,
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/moodle@1ea3084c8f2e",
+    "repo": "moodle/moodle",
+    "sha": "1ea3084c8f2ec10eeeba404cc2961aeba9f449a2",
+    "parent": "83a027b1325d9147856533b57b0dbc357d803e44",
+    "advisory": "",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "MDL-82896 qtype_ddimageortext: Clean drop zone label text",
+    "languages": [
+      "php"
+    ],
+    "language": "PHP",
+    "files": [
+      "question/type/ddimageortext/edit_ddimageortext_form.php",
+      "question/type/ddimageortext/rendererbase.php"
+    ],
+    "tier": "B",
+    "label_confidence": 0.95,
+    "outcome": "build-failed",
+    "seconds": 208
+  }
+]

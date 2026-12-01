@@ -97,9 +97,10 @@ def main() -> int:
     ap.add_argument("--limit", type=int)
     ap.add_argument("--timeout", type=int, default=1800)
     ap.add_argument("--out", default=str(HERE / "results.json"))
+    ap.add_argument("--cases", default=str(HERE / "cases.json"), help="case file; tier B lives in its own")
     args = ap.parse_args()
 
-    cases = json.loads((HERE / "cases.json").read_text())["cases"]
+    cases = json.loads(pathlib.Path(args.cases).read_text())["cases"]
     if args.repo:
         cases = [c for c in cases if c["repo"] == args.repo]
     if args.limit:

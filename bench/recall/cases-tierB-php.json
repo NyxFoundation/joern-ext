@@ -1,50 +1,8 @@
 {
   "source": "NyxFoundation/oss-bugfixes domains/webapp",
-  "tier": "B \u2014 labelled by the corpus's own LLM classifier, not by an external advisory. Weaker evidence than tier A; never merge the two into one figure.",
-  "filter": "is_security_fix AND no advisory id AND confidence>=0.9 AND cwe in a taint class AND impact_class contains injection AND n_files<=6 AND php",
+  "tier": "B - labelled by the corpus's own LLM classifier, not an external advisory. Weaker than tier A; never merged into one figure.",
+  "dedup": "one row per distinct patch: a backported fix appears once per branch, and nine commits of one patch is one bug",
   "cases": [
-    {
-      "id": "webapp/moodle@ff431a76cd4c",
-      "repo": "moodle/moodle",
-      "sha": "ff431a76cd4cb5aabeb68684341d55f3c9921f17",
-      "parent": "e49f38f6d2f07a874a0b4e42803eaff0b5262a9b",
-      "advisory": "",
-      "cwe": "CWE-79",
-      "severity": "Medium",
-      "subject": "MDL-70767 feedback: Prevent xss in feedback answer text.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "mod/feedback/classes/complete_form.php",
-        "mod/feedback/classes/responses_table.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.97,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/moodle@a303eb9e9e38",
-      "repo": "moodle/moodle",
-      "sha": "a303eb9e9e387f95ea2a80cb1ce6c0b132ec1cc4",
-      "parent": "40720df00846463090e803a690f3719ec8f25892",
-      "advisory": "",
-      "cwe": "CWE-79",
-      "severity": "High",
-      "subject": "MDL-70767 feedback: Prevent xss in feedback answer text.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "mod/feedback/classes/complete_form.php",
-        "mod/feedback/classes/responses_table.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.97,
-      "classifier": "llm:openai"
-    },
     {
       "id": "webapp/wordpress@86378f3e8f0b",
       "repo": "WordPress/wordpress-develop",
@@ -62,8 +20,72 @@
         "src/wp-includes/template.php"
       ],
       "tier": "B",
-      "label_confidence": 0.97,
-      "classifier": "llm:openai"
+      "label_confidence": 0.97
+    },
+    {
+      "id": "webapp/wordpress@71dc4327eeb4",
+      "repo": "WordPress/wordpress-develop",
+      "sha": "71dc4327eeb4b020b8f700ebc04413b0835baddc",
+      "parent": "e1e1748542340e867aee3e708347a6fcedcd3e67",
+      "advisory": "",
+      "cwe": "CWE-22",
+      "severity": "High",
+      "subject": "Editor: Fix Path Traversal issue on Windows in Template-Part Block.",
+      "languages": [
+        "php"
+      ],
+      "language": "PHP",
+      "files": [
+        "src/wp-includes/functions.php"
+      ],
+      "tier": "B",
+      "label_confidence": 0.95
+    },
+    {
+      "id": "webapp/wordpress@38e357376464",
+      "repo": "WordPress/wordpress-develop",
+      "sha": "38e357376464ba0b29be23a6036d4bf157582dce",
+      "parent": "fe2c90a9b8caeac6ce57d39c0014b99bdc80bf7f",
+      "advisory": "",
+      "cwe": "CWE-79",
+      "severity": "High",
+      "subject": "Grouped Backports to the 6.5 branch.",
+      "languages": [
+        "php"
+      ],
+      "language": "PHP",
+      "files": [
+        "src/wp-includes/blocks.php",
+        "src/wp-includes/formatting.php",
+        "src/wp-includes/functions.php",
+        "src/wp-includes/html-api/class-wp-html-tag-processor.php"
+      ],
+      "tier": "B",
+      "label_confidence": 0.95
+    },
+    {
+      "id": "webapp/wordpress@81d6e9e5f7e0",
+      "repo": "WordPress/wordpress-develop",
+      "sha": "81d6e9e5f7e0405b5d0c0c93bda3bca5c97432d5",
+      "parent": "bf285e8f9add8ffbb1dbc5ad62f7eede0976b119",
+      "advisory": "",
+      "cwe": "CWE-22",
+      "severity": "High",
+      "subject": "Grouped Backports to the 5.9 branch.",
+      "languages": [
+        "php"
+      ],
+      "language": "PHP",
+      "files": [
+        "package-lock.json",
+        "package.json",
+        "src/wp-includes/blocks.php",
+        "src/wp-includes/blocks/template-part.php",
+        "src/wp-includes/formatting.php",
+        "src/wp-includes/functions.php"
+      ],
+      "tier": "B",
+      "label_confidence": 0.9
     },
     {
       "id": "webapp/nextcloud-server@8ab3e08d9be7",
@@ -82,208 +104,50 @@
         "core/templates/installation.php"
       ],
       "tier": "B",
-      "label_confidence": 0.97,
-      "classifier": "llm:openai"
+      "label_confidence": 0.97
     },
     {
-      "id": "webapp/wordpress@fe9e1b4b6bff",
-      "repo": "WordPress/wordpress-develop",
-      "sha": "fe9e1b4b6bff2e5aca84717a0084359a4f3c2d57",
-      "parent": "614beb755721476d2cf8e0519bf3237e31f617cb",
-      "advisory": "",
-      "cwe": "CWE-22",
-      "severity": "High",
-      "subject": "Themes: Restrict path traversal in `locate_template()`.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "src/wp-includes/template.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.97,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/wordpress@7b2dcdcb4b43",
-      "repo": "WordPress/wordpress-develop",
-      "sha": "7b2dcdcb4b43007040185bb911317487ebc57f31",
-      "parent": "4f5fec73d8873c3cd5a2392a5d591f986f871a7a",
-      "advisory": "",
-      "cwe": "CWE-22",
-      "severity": "High",
-      "subject": "Themes: Restrict path traversal in `locate_template()`.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "src/wp-includes/template.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.97,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/wordpress@5bf4ee31bc44",
-      "repo": "WordPress/wordpress-develop",
-      "sha": "5bf4ee31bc443aa5ea17a59758b3673f9aeb9763",
-      "parent": "41bc83f8c66e79f9714ceeb305bbed34cdb8bdcd",
-      "advisory": "",
-      "cwe": "CWE-22",
-      "severity": "High",
-      "subject": "Themes: Restrict path traversal in `locate_template()`.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "src/wp-includes/template.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.97,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/wordpress@32d38e88b087",
-      "repo": "WordPress/wordpress-develop",
-      "sha": "32d38e88b087d819de0b2d74c6e9f7530ea3a276",
-      "parent": "638a50c9453112b8aee186076e492475acc1a750",
-      "advisory": "",
-      "cwe": "CWE-22",
-      "severity": "Critical",
-      "subject": "Themes: Restrict path traversal in `locate_template()`.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "src/wp-includes/template.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.97,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/wordpress@05bff5dc7c3e",
-      "repo": "WordPress/wordpress-develop",
-      "sha": "05bff5dc7c3e06861da1b8cb1c31fd67622a4203",
-      "parent": "28598cb41b9deef9ae76941e9793842b2c38dc5d",
-      "advisory": "",
-      "cwe": "CWE-22",
-      "severity": "Critical",
-      "subject": "Themes: Restrict path traversal in `locate_template()`.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "src/wp-includes/template.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.97,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/wordpress@4a0c24bc951d",
-      "repo": "WordPress/wordpress-develop",
-      "sha": "4a0c24bc951d6063e02e55fdcd80540c6e30aeb2",
-      "parent": "d95d59eceadcaccaa97056311fa293fdda7bf69f",
-      "advisory": "",
-      "cwe": "CWE-22",
-      "severity": "High",
-      "subject": "Themes: Restrict path traversal in `locate_template()`.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "src/wp-includes/template.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.97,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/nextcloud-server@585b09af3ab2",
+      "id": "webapp/nextcloud-server@5fc715a9e2d2",
       "repo": "nextcloud/server",
-      "sha": "585b09af3ab20878eb533c7df258f33c9e3d971e",
-      "parent": "ed81337461c8c7763eb07a489fc980491dc9c046",
+      "sha": "5fc715a9e2d2284751b46a928ab402ec28c7ca08",
+      "parent": "0a72756d96cb1d85b6c0fd26189c341b75ec4f0d",
       "advisory": "",
       "cwe": "CWE-79",
-      "severity": "Low",
-      "subject": "Prevent self-xss via invalid mysql user name on install screen",
+      "severity": "High",
+      "subject": "fix: Adjust unit tests and protect against XSS",
       "languages": [
         "php"
       ],
       "language": "PHP",
       "files": [
-        "core/templates/installation.php"
+        "apps/dav/lib/CalDAV/InvitationResponse/InvitationResponseServer.php",
+        "apps/dav/lib/Connector/Sabre/BlockLegacyClientPlugin.php",
+        "apps/dav/lib/Connector/Sabre/ServerFactory.php",
+        "apps/dav/lib/Server.php",
+        "apps/dav/tests/unit/Connector/Sabre/BlockLegacyClientPluginTest.php"
       ],
       "tier": "B",
-      "label_confidence": 0.97,
-      "classifier": "llm:openai"
+      "label_confidence": 0.95
     },
     {
-      "id": "webapp/nextcloud-server@985d2c94477a",
-      "repo": "nextcloud/server",
-      "sha": "985d2c94477a03c94cca1669d38b3213622a7039",
-      "parent": "56422f10ea6beb4c59913546ae46c9d8a6eb2813",
+      "id": "webapp/moodle@ff431a76cd4c",
+      "repo": "moodle/moodle",
+      "sha": "ff431a76cd4cb5aabeb68684341d55f3c9921f17",
+      "parent": "e49f38f6d2f07a874a0b4e42803eaff0b5262a9b",
       "advisory": "",
       "cwe": "CWE-79",
       "severity": "Medium",
-      "subject": "Prevent self-xss via invalid mysql user name on install screen",
+      "subject": "MDL-70767 feedback: Prevent xss in feedback answer text.",
       "languages": [
         "php"
       ],
       "language": "PHP",
       "files": [
-        "core/templates/installation.php"
+        "mod/feedback/classes/complete_form.php",
+        "mod/feedback/classes/responses_table.php"
       ],
       "tier": "B",
-      "label_confidence": 0.97,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/wordpress@45b23a2c5de2",
-      "repo": "WordPress/wordpress-develop",
-      "sha": "45b23a2c5de21dbc93d44142502ee9143a2fed5c",
-      "parent": "eef820d4802e1efb0e352cacb355844bedd282f3",
-      "advisory": "",
-      "cwe": "CWE-22",
-      "severity": "Critical",
-      "subject": "Themes: Restrict path traversal in `locate_template()`.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "src/wp-includes/template.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.96,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/wordpress@27cac1e9ea14",
-      "repo": "WordPress/wordpress-develop",
-      "sha": "27cac1e9ea14ef983997a5ba70f13417b0e4f571",
-      "parent": "0057d0f4b0a0ab42fb4b8da3ede976ef686e2d70",
-      "advisory": "",
-      "cwe": "CWE-22",
-      "severity": "Critical",
-      "subject": "Themes: Restrict path traversal in `locate_template()`.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "src/wp-includes/template.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.96,
-      "classifier": "llm:openai"
+      "label_confidence": 0.97
     },
     {
       "id": "webapp/moodle@547ddfa39fc5",
@@ -302,111 +166,7 @@
         "mod/lti/auth.php"
       ],
       "tier": "B",
-      "label_confidence": 0.95,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/moodle@3b6104d6dc22",
-      "repo": "moodle/moodle",
-      "sha": "3b6104d6dc228300ef1e794a8facf302656d1cca",
-      "parent": "be2eb84be9813e110a0d1c5e0d6d2232ac466e07",
-      "advisory": "",
-      "cwe": "CWE-79",
-      "severity": "High",
-      "subject": "MDL-70622 mod_lti: Prevent xss on lti 1.3 authentication script",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "mod/lti/auth.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.95,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/moodle@a8bfd397d76b",
-      "repo": "moodle/moodle",
-      "sha": "a8bfd397d76bea3b391c0ad6c6747d8ee38e577e",
-      "parent": "02fecb2c1ec0f51bab1ee2140759d94ad8c2e59a",
-      "advisory": "",
-      "cwe": "CWE-79",
-      "severity": "High",
-      "subject": "MDL-70767 feedback: Prevent xss in feedback answer text.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "mod/feedback/classes/complete_form.php",
-        "mod/feedback/classes/responses_table.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.95,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/moodle@75b5b6d5b990",
-      "repo": "moodle/moodle",
-      "sha": "75b5b6d5b990fae52b31c96f49069166068c30c2",
-      "parent": "d54ab792856b1c7707b724e6fe9c7e2a7c5decb1",
-      "advisory": "",
-      "cwe": "CWE-79",
-      "severity": "High",
-      "subject": "MDL-70767 feedback: Prevent xss in feedback answer text.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "mod/feedback/classes/complete_form.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.95,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/moodle@67aa4abd731d",
-      "repo": "moodle/moodle",
-      "sha": "67aa4abd731db8cf61a000638a214bd616932581",
-      "parent": "f3e6ed90d07ea1deb19239e900f7cdb4b01496ef",
-      "advisory": "",
-      "cwe": "CWE-79",
-      "severity": "High",
-      "subject": "MDL-70767 feedback: Prevent xss in feedback answer text.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "mod/feedback/classes/complete_form.php",
-        "mod/feedback/classes/responses_table.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.95,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/moodle@6c399500e390",
-      "repo": "moodle/moodle",
-      "sha": "6c399500e390891517c15080e1d69b6c83ef1679",
-      "parent": "6c9e7f16f3348c0f383e72d01f11b65d204c5961",
-      "advisory": "",
-      "cwe": "CWE-79",
-      "severity": "High",
-      "subject": "MDL-70767 feedback: Prevent xss in feedback answer text.",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "mod/feedback/classes/complete_form.php",
-        "mod/feedback/classes/responses_table.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.95,
-      "classifier": "llm:openai"
+      "label_confidence": 0.95
     },
     {
       "id": "webapp/moodle@ddd7021adbc2",
@@ -425,68 +185,47 @@
         "auth/mnet/auth.php"
       ],
       "tier": "B",
-      "label_confidence": 0.95,
-      "classifier": "llm:openai"
+      "label_confidence": 0.95
     },
     {
-      "id": "webapp/moodle@eaa157d6ff89",
+      "id": "webapp/moodle@a212b1ec3e81",
       "repo": "moodle/moodle",
-      "sha": "eaa157d6ff89edf18644dadb77180cbff75dc95a",
-      "parent": "5a0cca1e3c891ad6677ab241a2dae92c0709d9a9",
+      "sha": "a212b1ec3e813b81ba0a42847babf111b309ef0c",
+      "parent": "945e79573f170a830e8b264fa88dca984383a22f",
       "advisory": "",
-      "cwe": "CWE-89",
+      "cwe": "CWE-22",
       "severity": "High",
-      "subject": "MDL-70804 mnet: Use proper DML method to get records from the table",
+      "subject": "MDL-72029 lib: Prevent path traversal for clean_param with PARAM_SAFEPATH",
       "languages": [
         "php"
       ],
       "language": "PHP",
       "files": [
-        "auth/mnet/auth.php"
+        "lib/moodlelib.php",
+        "lib/tests/moodlelib_test.php"
       ],
       "tier": "B",
-      "label_confidence": 0.95,
-      "classifier": "llm:openai"
+      "label_confidence": 0.95
     },
     {
-      "id": "webapp/moodle@8f746357c02d",
+      "id": "webapp/moodle@1ea3084c8f2e",
       "repo": "moodle/moodle",
-      "sha": "8f746357c02dbdd6e647d4ac1c2ba082855650f9",
-      "parent": "57a347a74864d7ee050317e62d96263689092d2b",
+      "sha": "1ea3084c8f2ec10eeeba404cc2961aeba9f449a2",
+      "parent": "83a027b1325d9147856533b57b0dbc357d803e44",
       "advisory": "",
-      "cwe": "CWE-89",
+      "cwe": "CWE-79",
       "severity": "High",
-      "subject": "MDL-70804 mnet: Use proper DML method to get records from the table",
+      "subject": "MDL-82896 qtype_ddimageortext: Clean drop zone label text",
       "languages": [
         "php"
       ],
       "language": "PHP",
       "files": [
-        "auth/mnet/auth.php"
+        "question/type/ddimageortext/edit_ddimageortext_form.php",
+        "question/type/ddimageortext/rendererbase.php"
       ],
       "tier": "B",
-      "label_confidence": 0.95,
-      "classifier": "llm:openai"
-    },
-    {
-      "id": "webapp/moodle@23846c54505a",
-      "repo": "moodle/moodle",
-      "sha": "23846c54505a94d2aab89859549619e369fc7e37",
-      "parent": "b6d65c77cf0b6dbcbfc27e7f373622ef45c835f4",
-      "advisory": "",
-      "cwe": "CWE-89",
-      "severity": "High",
-      "subject": "MDL-70804 mnet: Use proper DML method to get records from the table",
-      "languages": [
-        "php"
-      ],
-      "language": "PHP",
-      "files": [
-        "auth/mnet/auth.php"
-      ],
-      "tier": "B",
-      "label_confidence": 0.95,
-      "classifier": "llm:openai"
+      "label_confidence": 0.95
     }
   ]
 }
