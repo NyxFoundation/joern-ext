@@ -20,3 +20,4 @@ workspace/
 # generated: astgen binaries copied here so the in-process language tests can resolve them
 runner/bin/
 overlays/bin/
+bench/recall/work/
