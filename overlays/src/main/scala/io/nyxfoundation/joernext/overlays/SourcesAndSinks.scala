@@ -455,6 +455,11 @@ object SourcesAndSinks {
           "getParameter",
           "getParameterValues",
           "getParameterMap",
+          // the names are attacker-chosen too, and a handler that looks a parameter up by iterating
+          // them carries the taint in the name rather than the value
+          "getParameterNames",
+          "getHeaderNames",
+          "getAttributeNames",
           "getHeader",
           "getHeaders",
           "getCookies",

@@ -29,6 +29,7 @@
 "^java\.net\.URLDecoder\.decode:.*$" 0->-1 1->-1 2->-1 3->-1
 "^java\.util\.Optional\.(of|ofNullable|get|orElse|orElseGet|map|filter|ifPresent):.*$" 0->-1 1->-1 2->-1 3->-1
 "^java\.util\.(List|Set|Collection|Map|ArrayList|HashMap|HashSet|LinkedList)\.(add|addAll|put|putAll|get|getOrDefault|set|toArray|stream|values|keySet|entrySet|iterator):.*$" 0->-1 1->-1 2->-1 3->-1
+"^java\.util\.(Enumeration|Iterator|ListIterator|Scanner)\.(nextElement|next|nextLine|hasMoreElements|hasNext):.*$" 0->-1
 "^java\.util\.stream\.(Stream|Collectors)\..*$" 0->-1 1->-1 2->-1 3->-1
 "^java\.util\.Arrays\.(asList|copyOf|copyOfRange|stream|toString):.*$" 0->-1 1->-1 2->-1 3->-1
 "^java\.io\.BufferedReader\.(readLine|lines|read):.*$" 0->-1 1->-1 2->-1 3->-1
