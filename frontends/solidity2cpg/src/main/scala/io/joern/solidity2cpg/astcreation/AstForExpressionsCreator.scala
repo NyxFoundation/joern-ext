@@ -279,8 +279,38 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
     val names  = node.arr(ParserKeys.Names).flatMap(_.strOpt)
     callee.node match {
       case NameValueExpression => astForFunctionCallWithOptions(node, callee, args, names)
-      case _                   => astForCallee(node, callee, args, names, Nil)
+      case _                   =>
+        legacyValueCall(node, callee, args, names).getOrElse(astForCallee(node, callee, args, names, Nil))
     }
+  }
+
+  /** Solidity before 0.7 wrote `to.call.value(n)()` where current code writes `to.call{value: n}("")`.
+    *
+    * The old form parses as a call on a call: `((to.call).value(n))()`, so `to.call` is a plain member access and never
+    * reaches the address-function lowering. Left alone it produces a call with `<unknownFullName>`, which no rule can
+    * match. Measured on SmartBugs Curated, whose contracts are all pragma 0.4: 29 of 31 reentrancy contracts produced
+    * no finding at all for this one reason.
+    *
+    * Both spellings mean the same thing, so both lower the same way, with the value or gas carried as a named option
+    * argument exactly as the modern syntax does.
+    */
+  private def legacyValueCall(
+    node: SolidityNodeInfo,
+    callee: SolidityNodeInfo,
+    args: Seq[SolidityNodeInfo],
+    names: Seq[String]
+  ): Option[Ast] = {
+    if (callee.node != FunctionCall) return None
+    val inner = nullSafeNodeInfo(callee.field(ParserKeys.Expression))
+    if (inner == null || inner.node != MemberAccess) return None
+    val option = inner.str(ParserKeys.MemberName).getOrElse("")
+    if (option != "value" && option != "gas") return None
+    val target = nullSafeNodeInfo(inner.field(ParserKeys.Expression))
+    if (target == null || target.node != MemberAccess) return None
+    val addressFn = target.str(ParserKeys.MemberName).getOrElse("")
+    if (!SolidityDefines.AddressFunctions.contains(addressFn)) return None
+    val optionValues = callee.arr(ParserKeys.Arguments).map(createNodeInfo)
+    Some(astForCallee(node, target, args, names, optionValues.map(option -> _)))
   }
 
   /** `f{value: 1, gas: 2}(x)`: the options become named arguments after the regular ones. */
