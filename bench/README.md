@@ -75,6 +75,14 @@ dependencies only a small share has a body. Ruby and JavaScript are weakest on b
 matches the maturity upstream reports. Entry points come from the framework models; `rustlings` has
 no web framework, hence 0.
 
+**`unknownNodes` is the column missing from that table, and for C it is the one that matters.**
+mongoose has **10093** of them, 9426 being `CASTProblemDeclaration`: Eclipse CDT, which c2cpg uses as
+its parser, could not parse those declarations. mongoose is an embedded library built out of macros
+and platform conditionals, and CDT sees it without the preprocessor defines and include paths a real
+build would supply. So the 1.00 named-callee ratio is true of the code that was lowered, and a
+meaningful part of the file set was not. Read the C numbers with that in mind; the other projects
+with a nonzero count are far smaller (webgoat.net 150, rustlings 78, axum 70, pygoat 60, igoat 56).
+
 Two languages are new to this corpus, because until now neither could be analysed without a Joern
 distribution and neither had any rules:
 
