@@ -1,0 +1,69 @@
+[
+  {
+    "id": "webapp/ghost@93e4b2eafd18",
+    "repo": "TryGhost/Ghost",
+    "sha": "93e4b2eafd18bc8e4c17924e0824e73617e7940c",
+    "parent": "61058fb0a4985f6276db30861f9a7e80e9564832",
+    "advisory": "GHSA-48WW-J4FC-435P GHSA-WFRJ-QQC2-83CM",
+    "cwe": "CWE-78",
+    "severity": "Critical",
+    "subject": "\ud83d\udd12 Fixed remote command injection when using `sendmail` email transport",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "core/server/services/mail/GhostMailer.js",
+      "package.json",
+      "renovate.json",
+      "test/unit/services/mail/GhostMailer.test.js",
+      "test/unit/services/mail/utils.test.js",
+      "yarn.lock"
+    ],
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/ghost@01d64c7c0ffb",
+    "repo": "TryGhost/Ghost",
+    "sha": "01d64c7c0ffbf90cd036195c60ded6d08077d612",
+    "parent": "9613411e203f8646fd8e78203e0016cd1c8aedc5",
+    "advisory": "GHSA-F7QG-XJ45-W956",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "\ud83d\udd12 Fixed SSRF via oEmbed endpoint",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "ghost/core/core/server/lib/request-external.js",
+      "ghost/core/core/server/services/oembed/OEmbedService.js",
+      "ghost/core/test/e2e-api/admin/oembed.test.js",
+      "ghost/core/test/unit/server/lib/request-external.test.js"
+    ],
+    "outcome": "build-failed",
+    "seconds": 331
+  },
+  {
+    "id": "webapp/ghost@0561ade271a8",
+    "repo": "TryGhost/Ghost",
+    "sha": "0561ade271a816f28ecec69eeda92d3bca299d17",
+    "parent": "4fa6d3dc1910fb3f6b70df832dbac33520b415ea",
+    "advisory": "GHSA-F7QG-XJ45-W956",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "\ud83d\udd12 Fixed SSRF via oEmbed endpoint",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "ghost/core/core/server/lib/request-external.js",
+      "ghost/core/core/server/services/oembed/OEmbedService.js",
+      "ghost/core/test/e2e-api/admin/oembed.test.js",
+      "ghost/core/test/unit/server/lib/request-external.test.js"
+    ],
+    "outcome": "build-failed",
+    "seconds": 159
+  }
+]

@@ -54,7 +54,8 @@ object SourcesAndSinks {
     what: String,
     names: Set[String],
     codePattern: Option[Regex] = None,
-    excludePattern: Option[Regex] = None
+    excludePattern: Option[Regex] = None,
+    args: Option[Int] = None
   ) extends Rule
   final case class IdentifierRule(category: String, what: String, names: Set[String]) extends Rule
 
@@ -321,7 +322,25 @@ object SourcesAndSinks {
         "location",
         Set("window.location", "location", "document"),
         Set("search", "hash", "href", "cookie", "referrer")
-      )
+      ),
+      // Browser-side JavaScript has no `req`. Its untrusted input is whatever the DOM already holds,
+      // which the page got from the server or from another origin. These are the canonical DOM XSS
+      // sources, and without them a single-page app has no flow start at all: measured on zulip, the
+      // whole frontend produced 103 sources, 1069 sinks and zero findings.
+      CallRule("dom", "read", Set("getAttribute", "getAttributeNS", "getNamedItem")),
+      // jQuery's accessors are getters only when called without a value: `.val()` reads, `.val("")`
+      // writes. Tagging the setters as sources was worth 179 of 451 findings on zulip's frontend and
+      // not one of them was input, which is why `args` exists on CallRule at all.
+      CallRule("dom", "jquery-get", Set("text", "val", "html"), Some(r("(?s)(\\$\\(|jQuery\\()")), args = Some(0)),
+      CallRule("dom", "jquery-get", Set("attr", "data", "prop"), Some(r("(?s)(\\$\\(|jQuery\\()")), args = Some(1)),
+      MemberRule(
+        "dom",
+        "property",
+        Set("element", "el", "node", "target", "this"),
+        Set("value", "textContent", "innerHTML", "innerText", "dataset")
+      ),
+      MemberRule("dom", "message", Set("event", "e", "msg"), Set("data", "origin")),
+      CallRule("dom", "storage", Set("getItem"), Some(r("(?s)(localStorage|sessionStorage)")))
     ),
     sinks = List(
       CallRule(
@@ -952,12 +971,13 @@ class SourceSinkTagPass(cpg: Cpg) extends CpgPass(cpg) {
       val parameters  = cpg.method.filterNot(_.isExternal).parameter.l
 
       def applyRule(rule: Rule, tagName: String): Unit = rule match {
-        case CallRule(_, _, names, pattern, exclude) =>
+        case CallRule(_, _, names, pattern, exclude, args) =>
           calls
             .filter { c =>
               names.contains(c.name) &&
               pattern.forall(p => matchCandidates(c).exists(p.findFirstIn(_).isDefined)) &&
-              !exclude.exists(p => matchCandidates(c).exists(p.findFirstIn(_).isDefined))
+              !exclude.exists(p => matchCandidates(c).exists(p.findFirstIn(_).isDefined)) &&
+              args.forall(_ == c.argument.count(_.argumentIndex > 0))
             }
             .foreach(tag(_, tagName, rule))
         case IdentifierRule(_, _, names) =>

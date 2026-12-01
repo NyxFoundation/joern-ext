@@ -12,6 +12,35 @@ class SourcesAndSinksTests extends AnyWordSpec with Matchers {
 
   private def values(cpg: Cpg, name: String): List[String] = cpg.tag.nameExact(name).value.l.distinct.sorted
 
+  "the browser-side JavaScript sources" should {
+    // zulip's frontend produced 103 sources, 1069 sinks and zero findings before these existed: a
+    // single-page app has no `req`, so without DOM reads there is no flow start at all.
+    "read the DOM, and tell a getter from a setter" in {
+      FrontendFixtures.viaJoernParse(
+        "JSSRC",
+        Map("app.js" -> """function show(copy) {
+            |    const stamp = $(this).attr("datetime");
+            |    const text = $(this).text();
+            |    $("#name").val("");
+            |    $("#out").text(stamp);
+            |    $(this).html(text);
+            |}
+            |""".stripMargin)
+      ) { cpg =>
+        run(cpg)
+        val sources = cpg.call.where(_.tag.nameExact(SourcesAndSinks.SourceTag)).code.l
+        withClue(s"tagged sources: $sources ") {
+          sources.exists(_.contains("""attr("datetime")""")) shouldBe true
+          sources.exists(c => c.contains(".text()")) shouldBe true
+          // `.val("")` and `.text(stamp)` write; a write is not input, and tagging the setters was
+          // worth 179 of 451 findings on zulip and not one of them was a source
+          sources.exists(_.contains("""val("")""")) shouldBe false
+          sources.exists(_.contains("text(stamp)")) shouldBe false
+        }
+      }
+    }
+  }
+
   "C sources and sinks" should {
     "tag argv, the input calls, and the memory-safety and command sinks" in {
       FrontendFixtures.cCpg(Map("main.c" -> """#include <stdlib.h>

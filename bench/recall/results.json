@@ -1,0 +1,1411 @@
+[
+  {
+    "id": "webapp/zulip@2d4530854673",
+    "repo": "zulip/zulip",
+    "sha": "2d4530854673d78d2212ec91523135452dbd75fb",
+    "parent": "4f748fb627b3ff6a9202877b5ba4b658d77e2edc",
+    "advisory": "CVE-2020-10935",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "CVE-2020-10935: Fix XSS vulnerability in local link rewriting.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "zerver/lib/bugdown/__init__.py",
+      "zerver/tests/fixtures/markdown_test_cases.json"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "zerver/lib/bugdown/__init__.py"
+    ],
+    "matched_at_sink": [
+      "zerver/lib/bugdown/__init__.py"
+    ],
+    "wanted_files": [
+      "zerver/lib/bugdown/__init__.py"
+    ],
+    "findings": 181,
+    "files_with_findings": 34,
+    "files_analysed": 1045,
+    "selectivity": 0.0325,
+    "note": null,
+    "seconds": 28
+  },
+  {
+    "id": "webapp/zulip@64856d858e2a",
+    "repo": "zulip/zulip",
+    "sha": "64856d858e2afcc028d368d58c442757ac28ee51",
+    "parent": "c9796ba7f7632bf06d3391c3bfde27304b6ae12a",
+    "advisory": "CVE-2020-10935",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "CVE-2020-10935: Fix XSS vulnerability in local link rewriting.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "zerver/lib/bugdown/__init__.py",
+      "zerver/tests/fixtures/markdown_test_cases.json"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "zerver/lib/bugdown/__init__.py"
+    ],
+    "matched_at_sink": [
+      "zerver/lib/bugdown/__init__.py"
+    ],
+    "wanted_files": [
+      "zerver/lib/bugdown/__init__.py"
+    ],
+    "findings": 240,
+    "files_with_findings": 43,
+    "files_analysed": 1026,
+    "selectivity": 0.0419,
+    "note": null,
+    "seconds": 25
+  },
+  {
+    "id": "webapp/zulip@83380b42969a",
+    "repo": "zulip/zulip",
+    "sha": "83380b42969a4a42f3a90d3be00bf39e6d6f6e23",
+    "parent": "e88aac51058c91e6cb67d78e452f6b288487764c",
+    "advisory": "CVE-2020-12759",
+    "cwe": "CWE-79",
+    "severity": "Medium",
+    "subject": "CVE-2020-12759: Fix reflected XSS vulnerability in Dropbox webhook.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "zerver/webhooks/dropbox/tests.py",
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "matched_at_sink": [
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "wanted_files": [
+      "zerver/webhooks/dropbox/tests.py",
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "findings": 240,
+    "files_with_findings": 43,
+    "files_analysed": 1026,
+    "selectivity": 0.0419,
+    "note": null,
+    "seconds": 26
+  },
+  {
+    "id": "webapp/zulip@87f7874a79ab",
+    "repo": "zulip/zulip",
+    "sha": "87f7874a79abe5be70a7a67258da957c4efe0bda",
+    "parent": "a0a7170f48a42500c1f0af980467592c466995a3",
+    "advisory": "CVE-2020-12759",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "CVE-2020-12759: Fix reflected XSS vulnerability in Dropbox webhook.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "zerver/webhooks/dropbox/tests.py",
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "matched_at_sink": [
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "wanted_files": [
+      "zerver/webhooks/dropbox/tests.py",
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "findings": 147,
+    "files_with_findings": 33,
+    "files_analysed": 1074,
+    "selectivity": 0.0307,
+    "note": null,
+    "seconds": 32
+  },
+  {
+    "id": "webapp/zulip@e090027adcbf",
+    "repo": "zulip/zulip",
+    "sha": "e090027adcbf62737d5b1f83a9618a9500a49321",
+    "parent": "05a17e585429c7c55e126c56426be3258aa2846c",
+    "advisory": "CVE-2022-23656",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "CVE-2022-23656: Fix cross-site scripting vulnerability in tooltips.",
+    "languages": [
+      "javascript",
+      "typescript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "static/js/popover_menus.js",
+      "static/js/recent_topics_ui.js",
+      "static/js/rendered_markdown.js",
+      "static/js/timerender.ts",
+      "static/js/tippyjs.js",
+      "static/js/ui_init.js",
+      "static/templates/compose.hbs",
+      "static/templates/compose_control_buttons.hbs",
+      "static/templates/recent_topic_row.hbs",
+      "static/templates/right_sidebar.hbs"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "static/js/popover_menus.js",
+      "static/js/recent_topics_ui.js",
+      "static/js/rendered_markdown.js",
+      "static/js/timerender.ts",
+      "static/js/tippyjs.js",
+      "static/js/ui_init.js",
+      "static/templates/compose.hbs",
+      "static/templates/compose_control_buttons.hbs",
+      "static/templates/recent_topic_row.hbs",
+      "static/templates/right_sidebar.hbs"
+    ],
+    "findings": 0,
+    "files_with_findings": 0,
+    "files_analysed": 469,
+    "selectivity": 0.0,
+    "note": "no flow was found from 103 sources and 0 entry-point parameters into 1069 dangerous calls. Dependencies are not analysed, so a flow that only exists through library code is not visible here.",
+    "seconds": 34
+  },
+  {
+    "id": "webapp/zulip@2f6c5a883e10",
+    "repo": "zulip/zulip",
+    "sha": "2f6c5a883e106aa82a570d3d1f243993284b70f3",
+    "parent": "36e97f8121a19a7955e666d24a80ea2cf3d0b75a",
+    "advisory": "CVE-2023-22735",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "CVE-2023-22735: Provide the Content-Disposition header from S3.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "puppet/zulip/files/nginx/zulip-include-frontend/uploads-internal.conf",
+      "puppet/zulip/templates/nginx/s3-cache.template.erb",
+      "zerver/lib/upload/s3.py",
+      "zerver/views/upload.py"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "zerver/views/upload.py"
+    ],
+    "matched_at_sink": [
+      "zerver/views/upload.py"
+    ],
+    "wanted_files": [
+      "puppet/zulip/files/nginx/zulip-include-frontend/uploads-internal.conf",
+      "puppet/zulip/templates/nginx/s3-cache.template.erb",
+      "zerver/lib/upload/s3.py",
+      "zerver/views/upload.py"
+    ],
+    "findings": 116,
+    "files_with_findings": 37,
+    "files_analysed": 1369,
+    "selectivity": 0.027,
+    "note": null,
+    "seconds": 41
+  },
+  {
+    "id": "webapp/zulip@3ca131743b00",
+    "repo": "zulip/zulip",
+    "sha": "3ca131743b00f42bad8edbac4ef92656d954c629",
+    "parent": "5f7727888c7b8058b2b708ea228ccf6c61409a17",
+    "advisory": "CVE-2023-33186",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "CVE-2023-33186: Fix topic tooltip cross-site scripting vulnerability.",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "web/src/tippyjs.js",
+      "web/templates/narrow_tooltip.hbs",
+      "web/templates/tooltip_templates.hbs"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "web/src/tippyjs.js",
+      "web/templates/narrow_tooltip.hbs",
+      "web/templates/tooltip_templates.hbs"
+    ],
+    "findings": 2,
+    "files_with_findings": 1,
+    "files_analysed": 310,
+    "selectivity": 0.0032,
+    "note": null,
+    "seconds": 26
+  },
+  {
+    "id": "webapp/zulip@2df49e7750ce",
+    "repo": "zulip/zulip",
+    "sha": "2df49e7750ce3fc49ef1d44b1c4ece654d4b754c",
+    "parent": "3d437bec266c840b43543307c2567f95679c631a",
+    "advisory": "CVE-2026-26058",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "CVE-2026-26058: Protect again path traversal when importing uploads.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "zerver/lib/import_realm.py"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "zerver/lib/import_realm.py"
+    ],
+    "findings": 235,
+    "files_with_findings": 43,
+    "files_analysed": 1935,
+    "selectivity": 0.0222,
+    "note": null,
+    "seconds": 70
+  },
+  {
+    "id": "webapp/zulip@418c57a95175",
+    "repo": "zulip/zulip",
+    "sha": "418c57a9517508a5c2ab303902fd6c3f97804ca0",
+    "parent": "7f8ec8b8e395e70033ab116f41cd38266c472d20",
+    "advisory": "CVE-2026-26058",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "CVE-2026-26058: Protect again path traversal when importing uploads.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "zerver/lib/import_realm.py"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "zerver/lib/import_realm.py"
+    ],
+    "findings": 227,
+    "files_with_findings": 47,
+    "files_analysed": 1988,
+    "selectivity": 0.0236,
+    "note": null,
+    "seconds": 75
+  },
+  {
+    "id": "webapp/oauth2-proxy@ee5662e0f500",
+    "repo": "oauth2-proxy/oauth2-proxy",
+    "sha": "ee5662e0f5001d76ec76562bb605abbd07c266a2",
+    "parent": "1b6c54cae1a9d1e10fccb233fb79558693b229b5",
+    "advisory": "GHSA-5M6C-JP6F-2VCV",
+    "cwe": "CWE-601",
+    "severity": "Medium",
+    "subject": "Merge pull request from GHSA-5m6c-jp6f-2vcv",
+    "languages": [
+      "go"
+    ],
+    "language": "GOLANG",
+    "files": [
+      "oauthproxy.go",
+      "oauthproxy_test.go",
+      "test/openredirects.txt"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "oauthproxy.go"
+    ],
+    "matched_at_sink": [
+      "oauthproxy.go"
+    ],
+    "wanted_files": [
+      "oauthproxy.go"
+    ],
+    "findings": 107,
+    "files_with_findings": 20,
+    "files_analysed": 91,
+    "selectivity": 0.2198,
+    "note": null,
+    "seconds": 9
+  },
+  {
+    "id": "webapp/opa@ad2063247a14",
+    "repo": "open-policy-agent/opa",
+    "sha": "ad2063247a14711882f18c387a511fc8094aa79c",
+    "parent": "24ff9cfb3ad0a6a5629f0b21458982d325ee03c5",
+    "advisory": "GHSA-6M8W-JC87-6CR7",
+    "cwe": "CWE-74",
+    "severity": "High",
+    "subject": "Merge commit from fork",
+    "languages": [
+      "go"
+    ],
+    "language": "GOLANG",
+    "files": [
+      "v1/server/server.go",
+      "v1/server/server_test.go",
+      "v1/test/e2e/metrics/metrics_test.go"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "v1/server/server.go"
+    ],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "v1/server/server.go"
+    ],
+    "findings": 232,
+    "files_with_findings": 63,
+    "files_analysed": 3529,
+    "selectivity": 0.0179,
+    "note": null,
+    "seconds": 530
+  },
+  {
+    "id": "webapp/ghost@93e4b2eafd18",
+    "repo": "TryGhost/Ghost",
+    "sha": "93e4b2eafd18bc8e4c17924e0824e73617e7940c",
+    "parent": "61058fb0a4985f6276db30861f9a7e80e9564832",
+    "advisory": "GHSA-48WW-J4FC-435P GHSA-WFRJ-QQC2-83CM",
+    "cwe": "CWE-78",
+    "severity": "Critical",
+    "subject": "\ud83d\udd12 Fixed remote command injection when using `sendmail` email transport",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "core/server/services/mail/GhostMailer.js",
+      "package.json",
+      "renovate.json",
+      "test/unit/services/mail/GhostMailer.test.js",
+      "test/unit/services/mail/utils.test.js",
+      "yarn.lock"
+    ],
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/ghost@01d64c7c0ffb",
+    "repo": "TryGhost/Ghost",
+    "sha": "01d64c7c0ffbf90cd036195c60ded6d08077d612",
+    "parent": "9613411e203f8646fd8e78203e0016cd1c8aedc5",
+    "advisory": "GHSA-F7QG-XJ45-W956",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "\ud83d\udd12 Fixed SSRF via oEmbed endpoint",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "ghost/core/core/server/lib/request-external.js",
+      "ghost/core/core/server/services/oembed/OEmbedService.js",
+      "ghost/core/test/e2e-api/admin/oembed.test.js",
+      "ghost/core/test/unit/server/lib/request-external.test.js"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "ghost/core/core/server/lib/request-external.js",
+      "ghost/core/core/server/services/oembed/OEmbedService.js"
+    ],
+    "findings": 0,
+    "files_with_findings": 0,
+    "files_analysed": 0,
+    "selectivity": null,
+    "note": "nothing was tagged in this project: no source, no entry point and no sink. No reachability question could be asked, so this result says nothing about the code.",
+    "seconds": 13
+  },
+  {
+    "id": "webapp/ghost@0561ade271a8",
+    "repo": "TryGhost/Ghost",
+    "sha": "0561ade271a816f28ecec69eeda92d3bca299d17",
+    "parent": "4fa6d3dc1910fb3f6b70df832dbac33520b415ea",
+    "advisory": "GHSA-F7QG-XJ45-W956",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "\ud83d\udd12 Fixed SSRF via oEmbed endpoint",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "ghost/core/core/server/lib/request-external.js",
+      "ghost/core/core/server/services/oembed/OEmbedService.js",
+      "ghost/core/test/e2e-api/admin/oembed.test.js",
+      "ghost/core/test/unit/server/lib/request-external.test.js"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "ghost/core/core/server/lib/request-external.js",
+      "ghost/core/core/server/services/oembed/OEmbedService.js"
+    ],
+    "findings": 0,
+    "files_with_findings": 0,
+    "files_analysed": 0,
+    "selectivity": null,
+    "note": "nothing was tagged in this project: no source, no entry point and no sink. No reachability question could be asked, so this result says nothing about the code.",
+    "seconds": 18
+  },
+  {
+    "id": "webapp/discourse@68b4fe4cf876",
+    "repo": "discourse/discourse",
+    "sha": "68b4fe4cf876ba4838dfc797655a038d34d2b27f",
+    "parent": "695b44269b9d09250a44aa40ff8a5ba4f96064f2",
+    "advisory": "GHSA-RCC5-28R3-23RR",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "SECURITY: Expand and improve SSRF Protections (#18815)",
+    "languages": [
+      "javascript",
+      "ruby"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "Gemfile.lock",
+      "app/assets/javascripts/admin/addon/controllers/admin-web-hooks-show.js",
+      "app/assets/javascripts/admin/addon/controllers/modals/admin-install-theme.js",
+      "app/assets/javascripts/admin/addon/templates/modal/admin-install-theme.hbs",
+      "app/assets/javascripts/discourse/tests/acceptance/admin-install-theme-modal-test.js",
+      "app/assets/javascripts/discourse/tests/acceptance/themes-test.js",
+      "app/controllers/admin/themes_controller.rb",
+      "app/controllers/admin/web_hooks_controller.rb",
+      "app/jobs/regular/emit_web_hook_event.rb",
+      "app/models/remote_theme.rb",
+      "app/models/web_hook.rb",
+      "app/services/web_hook_emitter.rb",
+      "config/initializers/000-zeitwerk.rb",
+      "config/locales/client.en.yml",
+      "config/locales/server.en.yml",
+      "lib/final_destination.rb",
+      "lib/final_destination/faraday_adapter.rb",
+      "lib/final_destination/http.rb",
+      "lib/final_destination/resolver.rb",
+      "lib/final_destination/ssrf_detector.rb",
+      "lib/git_url.rb",
+      "lib/onebox/engine/google_maps_onebox.rb",
+      "lib/onebox/helpers.rb",
+      "lib/onebox/status_check.rb",
+      "lib/theme_store/git_importer.rb",
+      "spec/jobs/emit_web_hook_event_spec.rb",
+      "spec/lib/cooked_post_processor_spec.rb",
+      "spec/lib/final_destination/http_spec.rb",
+      "spec/lib/final_destination/resolver_spec.rb",
+      "spec/lib/final_destination/ssrf_detector_spec.rb",
+      "spec/lib/final_destination_spec.rb",
+      "spec/lib/git_url_spec.rb",
+      "spec/lib/onebox/helpers_spec.rb",
+      "spec/lib/onebox/status_check_spec.rb",
+      "spec/lib/theme_store/git_importer_spec.rb",
+      "spec/models/remote_theme_spec.rb",
+      "spec/models/web_hook_spec.rb",
+      "spec/requests/admin/themes_controller_spec.rb",
+      "spec/requests/admin/web_hooks_controller_spec.rb",
+      "spec/services/themes_spec.rb",
+      "spec/support/final_destination_helper.rb",
+      "spec/support/mock_git_importer.rb"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "Gemfile.lock",
+      "app/assets/javascripts/admin/addon/controllers/admin-web-hooks-show.js",
+      "app/assets/javascripts/admin/addon/controllers/modals/admin-install-theme.js",
+      "app/assets/javascripts/admin/addon/templates/modal/admin-install-theme.hbs",
+      "app/controllers/admin/themes_controller.rb",
+      "app/controllers/admin/web_hooks_controller.rb",
+      "app/jobs/regular/emit_web_hook_event.rb",
+      "app/models/remote_theme.rb",
+      "app/models/web_hook.rb",
+      "app/services/web_hook_emitter.rb",
+      "config/initializers/000-zeitwerk.rb",
+      "config/locales/client.en.yml",
+      "config/locales/server.en.yml",
+      "lib/final_destination.rb",
+      "lib/final_destination/faraday_adapter.rb",
+      "lib/final_destination/http.rb",
+      "lib/final_destination/resolver.rb",
+      "lib/final_destination/ssrf_detector.rb",
+      "lib/git_url.rb",
+      "lib/onebox/engine/google_maps_onebox.rb",
+      "lib/onebox/helpers.rb",
+      "lib/onebox/status_check.rb",
+      "lib/theme_store/git_importer.rb"
+    ],
+    "findings": 110,
+    "files_with_findings": 7,
+    "files_analysed": 1777,
+    "selectivity": 0.0039,
+    "note": null,
+    "seconds": 52
+  },
+  {
+    "id": "webapp/discourse@ec9734bc42e6",
+    "repo": "discourse/discourse",
+    "sha": "ec9734bc42e6b3de8ccaf966ac1a19f9c24fc66e",
+    "parent": "65820e8ac1a52ff1513f76ae6ea080e2585c7354",
+    "advisory": "GHSA-RCC5-28R3-23RR",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "SECURITY: Expand and improve SSRF Protections (stable) (#18816)",
+    "languages": [
+      "javascript",
+      "ruby"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "Gemfile",
+      "Gemfile.lock",
+      "app/assets/javascripts/admin/addon/controllers/admin-web-hooks-show.js",
+      "app/assets/javascripts/admin/addon/controllers/modals/admin-install-theme.js",
+      "app/assets/javascripts/admin/addon/templates/modal/admin-install-theme.hbs",
+      "app/assets/javascripts/discourse/tests/acceptance/admin-install-theme-modal-test.js",
+      "app/controllers/admin/themes_controller.rb",
+      "app/controllers/admin/web_hooks_controller.rb",
+      "app/jobs/regular/emit_web_hook_event.rb",
+      "app/models/remote_theme.rb",
+      "app/models/web_hook.rb",
+      "app/services/web_hook_emitter.rb",
+      "config/initializers/000-zeitwerk.rb",
+      "config/locales/client.en.yml",
+      "config/locales/server.en.yml",
+      "lib/final_destination.rb",
+      "lib/final_destination/faraday_adapter.rb",
+      "lib/final_destination/http.rb",
+      "lib/final_destination/resolver.rb",
+      "lib/final_destination/ssrf_detector.rb",
+      "lib/git_url.rb",
+      "lib/onebox/engine/google_maps_onebox.rb",
+      "lib/onebox/helpers.rb",
+      "lib/onebox/status_check.rb",
+      "lib/theme_store/git_importer.rb",
+      "lib/zeitwerk_config.rb",
+      "spec/components/cooked_post_processor_spec.rb",
+      "spec/components/final_destination_spec.rb",
+      "spec/components/theme_store/git_importer_spec.rb",
+      "spec/jobs/emit_web_hook_event_spec.rb",
+      "spec/lib/final_destination/http_spec.rb",
+      "spec/lib/final_destination/resolver_spec.rb",
+      "spec/lib/final_destination/ssrf_detector_spec.rb",
+      "spec/lib/git_url_spec.rb",
+      "spec/lib/onebox/helpers_spec.rb",
+      "spec/lib/onebox/status_check_spec.rb",
+      "spec/models/remote_theme_spec.rb",
+      "spec/models/web_hook_spec.rb",
+      "spec/requests/admin/themes_controller_spec.rb",
+      "spec/requests/admin/web_hooks_controller_spec.rb",
+      "spec/services/themes_spec.rb",
+      "spec/support/final_destination_helper.rb",
+      "spec/support/mock_git_importer.rb"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "Gemfile",
+      "Gemfile.lock",
+      "app/assets/javascripts/admin/addon/controllers/admin-web-hooks-show.js",
+      "app/assets/javascripts/admin/addon/controllers/modals/admin-install-theme.js",
+      "app/assets/javascripts/admin/addon/templates/modal/admin-install-theme.hbs",
+      "app/controllers/admin/themes_controller.rb",
+      "app/controllers/admin/web_hooks_controller.rb",
+      "app/jobs/regular/emit_web_hook_event.rb",
+      "app/models/remote_theme.rb",
+      "app/models/web_hook.rb",
+      "app/services/web_hook_emitter.rb",
+      "config/initializers/000-zeitwerk.rb",
+      "config/locales/client.en.yml",
+      "config/locales/server.en.yml",
+      "lib/final_destination.rb",
+      "lib/final_destination/faraday_adapter.rb",
+      "lib/final_destination/http.rb",
+      "lib/final_destination/resolver.rb",
+      "lib/final_destination/ssrf_detector.rb",
+      "lib/git_url.rb",
+      "lib/onebox/engine/google_maps_onebox.rb",
+      "lib/onebox/helpers.rb",
+      "lib/onebox/status_check.rb",
+      "lib/theme_store/git_importer.rb",
+      "lib/zeitwerk_config.rb"
+    ],
+    "findings": 263,
+    "files_with_findings": 12,
+    "files_analysed": 2792,
+    "selectivity": 0.0043,
+    "note": null,
+    "seconds": 51
+  },
+  {
+    "id": "webapp/discourse@e75cf456e8e3",
+    "repo": "discourse/discourse",
+    "sha": "e75cf456e8e318290c569bd6e8fa0f2586ffc530",
+    "parent": "a53910e606031747a13e14337be4541ecb0789f6",
+    "advisory": "GHSA-5976-77MJ-M4H3",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "SECURITY: Restrict group SMTP test to admins and block internal hosts",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/controllers/groups_controller.rb",
+      "config/locales/server.en.yml",
+      "spec/requests/groups_controller_spec.rb"
+    ],
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/discourse@46edb174e237",
+    "repo": "discourse/discourse",
+    "sha": "46edb174e237c6e57bda9c494160da0a174fe70d",
+    "parent": "0b4e6ff170362823d1cfe2a1a096785d0d77ee83",
+    "advisory": "GHSA-XG68-Q7FF-6GQM",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "SECURITY: Stored XSS via unescaped assignee name",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "frontend/discourse/app/components/post/small-action.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/assigned-to-first-post.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/topic-level-assign-menu.js",
+      "plugins/discourse-assign/assets/javascripts/discourse/initializers/extend-for-assigns.js",
+      "plugins/discourse-assign/test/javascripts/acceptance/assigned-topic-test.js"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "frontend/discourse/app/components/post/small-action.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/assigned-to-first-post.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/topic-level-assign-menu.js",
+      "plugins/discourse-assign/assets/javascripts/discourse/initializers/extend-for-assigns.js"
+    ],
+    "findings": 73,
+    "files_with_findings": 3,
+    "files_analysed": 2107,
+    "selectivity": 0.0014,
+    "note": null,
+    "seconds": 46
+  },
+  {
+    "id": "webapp/discourse@080408b93d00",
+    "repo": "discourse/discourse",
+    "sha": "080408b93d00305b51d71f63f755f43fa601884d",
+    "parent": "81fd89e744058e509412158e5e6ac90c856ade64",
+    "advisory": "GHSA-378J-CCW4-4FWH",
+    "cwe": "CWE-601",
+    "severity": "Medium",
+    "subject": "SECURITY: Validate sso_destination_url cookie to prevent open redirect",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/controllers/static_controller.rb",
+      "spec/requests/static_controller_spec.rb"
+    ],
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/discourse@05e3da2a670c",
+    "repo": "discourse/discourse",
+    "sha": "05e3da2a670cfd499649128b6c955b552451240b",
+    "parent": "6365ac20dcae06c46c41062741fbee507386b9d7",
+    "advisory": "GHSA-H2H4-767X-6PC8",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "SECURITY: XSS on category description update via API",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/models/category.rb",
+      "spec/models/category_spec.rb",
+      "spec/requests/categories_controller_spec.rb"
+    ],
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/discourse@81497765aa8b",
+    "repo": "discourse/discourse",
+    "sha": "81497765aa8b62ab37b6b0a74886b17702fbfbe4",
+    "parent": "1c2a506412cb9f235536e33cd4e6b5710949a656",
+    "advisory": "GHSA-5976-77MJ-M4H3",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "SECURITY: Restrict group SMTP test to admins and block internal hosts [backport 2026.1]",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/controllers/groups_controller.rb",
+      "config/locales/server.en.yml",
+      "spec/requests/groups_controller_spec.rb"
+    ],
+    "outcome": "nothing-analysed",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "app/controllers/groups_controller.rb",
+      "config/locales/server.en.yml"
+    ],
+    "findings": 0,
+    "files_with_findings": 0,
+    "files_analysed": null,
+    "selectivity": null,
+    "note": "nothing was tagged in this project: no source, no entry point and no sink. No reachability question could be asked, so this result says nothing about the code.",
+    "seconds": 8
+  },
+  {
+    "id": "webapp/discourse@036c7a595289",
+    "repo": "discourse/discourse",
+    "sha": "036c7a5952892a96cc17787eff33e2ff211dfa07",
+    "parent": "af49dd35e29cce108787e3c1b60376dff50a7e90",
+    "advisory": "GHSA-5976-77MJ-M4H3",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "SECURITY: Restrict group SMTP test to admins and block internal hosts [backport 2026.2]",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/controllers/groups_controller.rb",
+      "config/locales/server.en.yml",
+      "spec/requests/groups_controller_spec.rb"
+    ],
+    "outcome": "nothing-analysed",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "app/controllers/groups_controller.rb",
+      "config/locales/server.en.yml"
+    ],
+    "findings": 0,
+    "files_with_findings": 0,
+    "files_analysed": 0,
+    "selectivity": null,
+    "note": "nothing was tagged in this project: no source, no entry point and no sink. No reachability question could be asked, so this result says nothing about the code.",
+    "seconds": 13
+  },
+  {
+    "id": "webapp/discourse@e227a5d4d37a",
+    "repo": "discourse/discourse",
+    "sha": "e227a5d4d37a8af08539da4bdd50e54a7e5ead11",
+    "parent": "985515456434390b17e10ae6aec611cc83544e16",
+    "advisory": "GHSA-XG68-Q7FF-6GQM",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "SECURITY: Stored XSS via unescaped assignee name [backport 2026.1]",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "frontend/discourse/app/components/post/small-action.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/assigned-to-first-post.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/topic-level-assign-menu.js",
+      "plugins/discourse-assign/assets/javascripts/discourse/initializers/extend-for-assigns.js",
+      "plugins/discourse-assign/test/javascripts/acceptance/assigned-topic-test.js"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "frontend/discourse/app/components/post/small-action.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/assigned-to-first-post.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/topic-level-assign-menu.js",
+      "plugins/discourse-assign/assets/javascripts/discourse/initializers/extend-for-assigns.js"
+    ],
+    "findings": 73,
+    "files_with_findings": 3,
+    "files_analysed": 2050,
+    "selectivity": 0.0015,
+    "note": null,
+    "seconds": 38
+  },
+  {
+    "id": "webapp/discourse@a299ff694b31",
+    "repo": "discourse/discourse",
+    "sha": "a299ff694b31afb1ae248ec0d3bcd02f3f1ab535",
+    "parent": "1b49d131c2b5230813caab1563cb280e35ce6ee4",
+    "advisory": "GHSA-XG68-Q7FF-6GQM",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "SECURITY: Stored XSS via unescaped assignee name [backport 2026.2]",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "frontend/discourse/app/components/post/small-action.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/assigned-to-first-post.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/topic-level-assign-menu.js",
+      "plugins/discourse-assign/assets/javascripts/discourse/initializers/extend-for-assigns.js",
+      "plugins/discourse-assign/test/javascripts/acceptance/assigned-topic-test.js"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "frontend/discourse/app/components/post/small-action.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/assigned-to-first-post.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/topic-level-assign-menu.js",
+      "plugins/discourse-assign/assets/javascripts/discourse/initializers/extend-for-assigns.js"
+    ],
+    "findings": 73,
+    "files_with_findings": 3,
+    "files_analysed": 2117,
+    "selectivity": 0.0014,
+    "note": null,
+    "seconds": 42
+  },
+  {
+    "id": "webapp/discourse@8c8cae07c9c8",
+    "repo": "discourse/discourse",
+    "sha": "8c8cae07c9c8413e7143a2cdf3361dd0cd9855a0",
+    "parent": "baa355c11b565fcf632e8fdbe8427569bb6bf4bd",
+    "advisory": "GHSA-378J-CCW4-4FWH",
+    "cwe": "CWE-601",
+    "severity": "High",
+    "subject": "SECURITY: Validate sso_destination_url cookie to prevent open redirect [backport 2026.1]",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/controllers/static_controller.rb",
+      "spec/requests/static_controller_spec.rb"
+    ],
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/discourse@ad7910ff0134",
+    "repo": "discourse/discourse",
+    "sha": "ad7910ff01349b5c6a1b00cd6e9fe5ad0b1a0d69",
+    "parent": "a73840535be8aa7676a76789a1f0591c3d71e8ac",
+    "advisory": "GHSA-378J-CCW4-4FWH",
+    "cwe": "CWE-601",
+    "severity": "High",
+    "subject": "SECURITY: Validate sso_destination_url cookie to prevent open redirect [backport 2026.2]",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/controllers/static_controller.rb",
+      "spec/requests/static_controller_spec.rb"
+    ],
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/discourse@0320eb82e232",
+    "repo": "discourse/discourse",
+    "sha": "0320eb82e232e234ce4af2225ee3ca6423f75cd2",
+    "parent": "e725977dbc9583457294100fb1ae0550ba866e67",
+    "advisory": "GHSA-H2H4-767X-6PC8",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "SECURITY: XSS on category description update via API [backport 2026.1]",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/models/category.rb",
+      "spec/models/category_spec.rb",
+      "spec/requests/categories_controller_spec.rb"
+    ],
+    "outcome": "nothing-analysed",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "app/models/category.rb"
+    ],
+    "findings": 0,
+    "files_with_findings": 0,
+    "files_analysed": 0,
+    "selectivity": null,
+    "note": "nothing was tagged in this project: no source, no entry point and no sink. No reachability question could be asked, so this result says nothing about the code.",
+    "seconds": 13
+  },
+  {
+    "id": "webapp/grafana@f42d0b9beb54",
+    "repo": "grafana/grafana",
+    "sha": "f42d0b9beb548255a452e3bce9ccee6c5a92abda",
+    "parent": "667f884db16bdf3454e23757c0ff415debfc7269",
+    "advisory": "CVE-2022-21702",
+    "cwe": "CWE-352",
+    "severity": "High",
+    "subject": "[v8.3.x] Sync security changes (#45067)",
+    "languages": [
+      "go"
+    ],
+    "language": "GOLANG",
+    "files": [
+      "docs/sources/http_api/team.md",
+      "lerna.json",
+      "package.json",
+      "packages/grafana-data/package.json",
+      "packages/grafana-e2e-selectors/package.json",
+      "packages/grafana-e2e/package.json",
+      "packages/grafana-runtime/package.json",
+      "packages/grafana-schema/package.json",
+      "packages/grafana-toolkit/package.json",
+      "packages/grafana-ui/package.json",
+      "packages/jaeger-ui-components/package.json",
+      "pkg/api/api.go",
+      "pkg/api/http_server.go",
+      "pkg/api/pluginproxy/ds_proxy.go",
+      "pkg/api/pluginproxy/ds_proxy_test.go",
+      "pkg/api/pluginproxy/pluginproxy.go",
+      "pkg/api/pluginproxy/pluginproxy_test.go",
+      "pkg/api/team.go",
+      "pkg/api/team_members.go",
+      "pkg/macaron/binding.go",
+      "pkg/middleware/auth.go",
+      "pkg/middleware/csrf.go",
+      "pkg/models/team.go",
+      "pkg/plugins/manager/manager.go",
+      "pkg/plugins/manager/manager_test.go",
+      "pkg/services/sqlstore/team.go",
+      "pkg/util/proxyutil/proxyutil.go",
+      "plugins-bundled/internal/input-datasource/package.json",
+      "scripts/drone/pipelines/release.star",
+      "yarn.lock"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "pkg/middleware/auth.go"
+    ],
+    "matched_at_sink": [
+      "pkg/middleware/auth.go"
+    ],
+    "wanted_files": [
+      "docs/sources/http_api/team.md",
+      "lerna.json",
+      "package.json",
+      "packages/grafana-data/package.json",
+      "packages/grafana-e2e-selectors/package.json",
+      "packages/grafana-e2e/package.json",
+      "packages/grafana-runtime/package.json",
+      "packages/grafana-schema/package.json",
+      "packages/grafana-toolkit/package.json",
+      "packages/grafana-ui/package.json",
+      "packages/jaeger-ui-components/package.json",
+      "pkg/api/api.go",
+      "pkg/api/http_server.go",
+      "pkg/api/pluginproxy/ds_proxy.go",
+      "pkg/api/pluginproxy/pluginproxy.go",
+      "pkg/api/team.go",
+      "pkg/api/team_members.go",
+      "pkg/macaron/binding.go",
+      "pkg/middleware/auth.go",
+      "pkg/middleware/csrf.go",
+      "pkg/models/team.go",
+      "pkg/plugins/manager/manager.go",
+      "pkg/services/sqlstore/team.go",
+      "pkg/util/proxyutil/proxyutil.go",
+      "plugins-bundled/internal/input-datasource/package.json",
+      "scripts/drone/pipelines/release.star",
+      "yarn.lock"
+    ],
+    "findings": 102,
+    "files_with_findings": 29,
+    "files_analysed": 1492,
+    "selectivity": 0.0194,
+    "note": null,
+    "seconds": 123
+  },
+  {
+    "id": "webapp/grafana@605d056136b3",
+    "repo": "grafana/grafana",
+    "sha": "605d056136b3dce5545bdbd7868acd8778eed9b1",
+    "parent": "d3d7411e36bdc3d04babb0c54687d9b1cca12c7b",
+    "advisory": "CVE-2022-21702",
+    "cwe": "CWE-352",
+    "severity": "High",
+    "subject": "Security: Sync security changes on main (#45083)",
+    "languages": [
+      "go"
+    ],
+    "language": "GOLANG",
+    "files": [
+      "docs/sources/http_api/team.md",
+      "pkg/api/admin_users_test.go",
+      "pkg/api/alerting_test.go",
+      "pkg/api/annotations_test.go",
+      "pkg/api/api.go",
+      "pkg/api/common_test.go",
+      "pkg/api/dashboard_permission_test.go",
+      "pkg/api/dashboard_test.go",
+      "pkg/api/folder_permission_test.go",
+      "pkg/api/folder_test.go",
+      "pkg/api/frontend_logging_test.go",
+      "pkg/api/http_server.go",
+      "pkg/api/pluginproxy/ds_proxy.go",
+      "pkg/api/pluginproxy/ds_proxy_test.go",
+      "pkg/api/pluginproxy/pluginproxy.go",
+      "pkg/api/pluginproxy/pluginproxy_test.go",
+      "pkg/api/plugins.go",
+      "pkg/api/plugins_test.go",
+      "pkg/api/short_url_test.go",
+      "pkg/api/team.go",
+      "pkg/api/team_members.go",
+      "pkg/api/team_members_test.go",
+      "pkg/api/team_test.go",
+      "pkg/middleware/auth.go",
+      "pkg/middleware/csrf.go",
+      "pkg/models/team.go",
+      "pkg/services/dashboardimport/api/api_test.go",
+      "pkg/services/libraryelements/libraryelements_test.go",
+      "pkg/services/queryhistory/queryhistory_test.go",
+      "pkg/services/serviceaccounts/api/token_test.go",
+      "pkg/services/sqlstore/team.go",
+      "pkg/util/proxyutil/proxyutil.go",
+      "pkg/web/binding.go"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "pkg/api/plugins.go",
+      "pkg/middleware/auth.go",
+      "pkg/web/binding.go"
+    ],
+    "matched_at_sink": [
+      "pkg/api/plugins.go",
+      "pkg/middleware/auth.go"
+    ],
+    "wanted_files": [
+      "docs/sources/http_api/team.md",
+      "pkg/api/api.go",
+      "pkg/api/http_server.go",
+      "pkg/api/pluginproxy/ds_proxy.go",
+      "pkg/api/pluginproxy/pluginproxy.go",
+      "pkg/api/plugins.go",
+      "pkg/api/team.go",
+      "pkg/api/team_members.go",
+      "pkg/middleware/auth.go",
+      "pkg/middleware/csrf.go",
+      "pkg/models/team.go",
+      "pkg/services/sqlstore/team.go",
+      "pkg/util/proxyutil/proxyutil.go",
+      "pkg/web/binding.go"
+    ],
+    "findings": 106,
+    "files_with_findings": 32,
+    "files_analysed": 1634,
+    "selectivity": 0.0196,
+    "note": null,
+    "seconds": 93
+  },
+  {
+    "id": "webapp/grafana@ff8e53a347c7",
+    "repo": "grafana/grafana",
+    "sha": "ff8e53a347c7932ca036902e1d0d300e6d865714",
+    "parent": "1f1d5998155bc6f1d1edf3c7a4393492c111d69d",
+    "advisory": "CVE-2022-21702",
+    "cwe": "CWE-284",
+    "severity": "High",
+    "subject": "Security: Sync security changes on main (#45083) (#45140)",
+    "languages": [
+      "go"
+    ],
+    "language": "GOLANG",
+    "files": [
+      "docs/sources/http_api/team.md",
+      "pkg/api/admin_users_test.go",
+      "pkg/api/alerting_test.go",
+      "pkg/api/annotations_test.go",
+      "pkg/api/api.go",
+      "pkg/api/common_test.go",
+      "pkg/api/dashboard_permission_test.go",
+      "pkg/api/dashboard_test.go",
+      "pkg/api/folder_permission_test.go",
+      "pkg/api/folder_test.go",
+      "pkg/api/frontend_logging_test.go",
+      "pkg/api/http_server.go",
+      "pkg/api/pluginproxy/ds_proxy.go",
+      "pkg/api/pluginproxy/ds_proxy_test.go",
+      "pkg/api/pluginproxy/pluginproxy.go",
+      "pkg/api/pluginproxy/pluginproxy_test.go",
+      "pkg/api/plugins.go",
+      "pkg/api/plugins_test.go",
+      "pkg/api/short_url_test.go",
+      "pkg/api/team.go",
+      "pkg/api/team_members.go",
+      "pkg/api/team_members_test.go",
+      "pkg/api/team_test.go",
+      "pkg/middleware/auth.go",
+      "pkg/middleware/csrf.go",
+      "pkg/models/team.go",
+      "pkg/services/dashboardimport/api/api_test.go",
+      "pkg/services/libraryelements/libraryelements_test.go",
+      "pkg/services/queryhistory/queryhistory_test.go",
+      "pkg/services/sqlstore/team.go",
+      "pkg/util/proxyutil/proxyutil.go",
+      "pkg/web/binding.go"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "pkg/api/plugins.go",
+      "pkg/api/team.go",
+      "pkg/middleware/auth.go",
+      "pkg/services/sqlstore/team.go",
+      "pkg/web/binding.go"
+    ],
+    "matched_at_sink": [
+      "pkg/api/plugins.go",
+      "pkg/middleware/auth.go",
+      "pkg/services/sqlstore/team.go"
+    ],
+    "wanted_files": [
+      "docs/sources/http_api/team.md",
+      "pkg/api/api.go",
+      "pkg/api/http_server.go",
+      "pkg/api/pluginproxy/ds_proxy.go",
+      "pkg/api/pluginproxy/pluginproxy.go",
+      "pkg/api/plugins.go",
+      "pkg/api/team.go",
+      "pkg/api/team_members.go",
+      "pkg/middleware/auth.go",
+      "pkg/middleware/csrf.go",
+      "pkg/models/team.go",
+      "pkg/services/sqlstore/team.go",
+      "pkg/util/proxyutil/proxyutil.go",
+      "pkg/web/binding.go"
+    ],
+    "findings": 113,
+    "files_with_findings": 38,
+    "files_analysed": 1619,
+    "selectivity": 0.0235,
+    "note": null,
+    "seconds": 83
+  },
+  {
+    "id": "webapp/grafana@b8eb142e8509",
+    "repo": "grafana/grafana",
+    "sha": "b8eb142e850945a76d4719ba519db80df23ab101",
+    "parent": "7c2cb0786ccdb37c090bba1ef882b82f2606fb8b",
+    "advisory": "CVE-2022-31097 CVE-2022-31107",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "Security: Fixes for CVE-2022-31107 and CVE-2022-31097 (#52236)",
+    "languages": [
+      "go",
+      "typescript"
+    ],
+    "language": "GOLANG",
+    "files": [
+      ".drone.yml",
+      ".github/workflows/bump-version.yml",
+      "lerna.json",
+      "package.json",
+      "packages/grafana-data/package.json",
+      "packages/grafana-e2e-selectors/package.json",
+      "packages/grafana-e2e/package.json",
+      "packages/grafana-runtime/package.json",
+      "packages/grafana-schema/package.json",
+      "packages/grafana-toolkit/package.json",
+      "packages/grafana-ui/package.json",
+      "packages/jaeger-ui-components/package.json",
+      "pkg/api/ldap_debug.go",
+      "pkg/api/login_oauth.go",
+      "pkg/login/ldap_login.go",
+      "pkg/models/user_auth.go",
+      "pkg/services/contexthandler/authproxy/authproxy.go",
+      "pkg/services/login/authinfoservice/service.go",
+      "pkg/services/login/authinfoservice/user_auth_test.go",
+      "pkg/services/login/loginservice/loginservice.go",
+      "pkg/services/login/loginservice/loginservice_test.go",
+      "plugins-bundled/internal/input-datasource/package.json",
+      "public/app/features/alerting/unified/components/rules/RuleDetailsActionButtons.tsx",
+      "scripts/drone/pipelines/pr.star",
+      "scripts/drone/steps/lib.star",
+      "yarn.lock"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "pkg/api/login_oauth.go"
+    ],
+    "matched_at_sink": [
+      "pkg/api/login_oauth.go"
+    ],
+    "wanted_files": [
+      ".drone.yml",
+      ".github/workflows/bump-version.yml",
+      "lerna.json",
+      "package.json",
+      "packages/grafana-data/package.json",
+      "packages/grafana-e2e-selectors/package.json",
+      "packages/grafana-e2e/package.json",
+      "packages/grafana-runtime/package.json",
+      "packages/grafana-schema/package.json",
+      "packages/grafana-toolkit/package.json",
+      "packages/grafana-ui/package.json",
+      "packages/jaeger-ui-components/package.json",
+      "pkg/api/ldap_debug.go",
+      "pkg/api/login_oauth.go",
+      "pkg/login/ldap_login.go",
+      "pkg/models/user_auth.go",
+      "pkg/services/contexthandler/authproxy/authproxy.go",
+      "pkg/services/login/authinfoservice/service.go",
+      "pkg/services/login/loginservice/loginservice.go",
+      "plugins-bundled/internal/input-datasource/package.json",
+      "public/app/features/alerting/unified/components/rules/RuleDetailsActionButtons.tsx",
+      "scripts/drone/pipelines/pr.star",
+      "scripts/drone/steps/lib.star",
+      "yarn.lock"
+    ],
+    "findings": 102,
+    "files_with_findings": 29,
+    "files_analysed": 1494,
+    "selectivity": 0.0194,
+    "note": null,
+    "seconds": 85
+  },
+  {
+    "id": "webapp/grafana@049f9de8cb6d",
+    "repo": "grafana/grafana",
+    "sha": "049f9de8cb6dd3c80aeffdae6916ba6c40cb127e",
+    "parent": "232327d55ab81ed9bb428656a3dd652c9c7b7440",
+    "advisory": "GO-2026-5423 GO-2026-5662",
+    "cwe": "CWE-287",
+    "severity": "High",
+    "subject": "CI: Fix: openfga with new version (#127580)",
+    "languages": [
+      "go"
+    ],
+    "language": "GOLANG",
+    "files": [
+      "apps/advisor/go.mod",
+      "apps/advisor/go.sum",
+      "apps/alerting/notifications/go.mod",
+      "apps/alerting/notifications/go.sum",
+      "apps/dashboard/go.mod",
+      "apps/dashboard/go.sum",
+      "apps/dashvalidator/go.mod",
+      "apps/dashvalidator/go.sum",
+      "apps/plugins/go.mod",
+      "apps/plugins/go.sum",
+      "apps/quotas/go.mod",
+      "apps/quotas/go.sum",
+      "go.mod",
+      "go.sum",
+      "go.work.sum",
+      "pkg/apiserver/go.mod",
+      "pkg/apiserver/go.sum",
+      "pkg/infra/features/go.mod",
+      "pkg/infra/features/go.sum",
+      "pkg/plugins/go.mod",
+      "pkg/plugins/go.sum",
+      "pkg/services/authz/zanzana/store/migration/migrator.go",
+      "pkg/services/authz/zanzana/store/store.go",
+      "pkg/storage/unified/resource/kv/go.mod",
+      "pkg/storage/unified/resource/kv/go.sum"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "apps/advisor/go.mod",
+      "apps/advisor/go.sum",
+      "apps/alerting/notifications/go.mod",
+      "apps/alerting/notifications/go.sum",
+      "apps/dashboard/go.mod",
+      "apps/dashboard/go.sum",
+      "apps/dashvalidator/go.mod",
+      "apps/dashvalidator/go.sum",
+      "apps/plugins/go.mod",
+      "apps/plugins/go.sum",
+      "apps/quotas/go.mod",
+      "apps/quotas/go.sum",
+      "go.mod",
+      "go.sum",
+      "go.work.sum",
+      "pkg/apiserver/go.mod",
+      "pkg/apiserver/go.sum",
+      "pkg/infra/features/go.mod",
+      "pkg/infra/features/go.sum",
+      "pkg/plugins/go.mod",
+      "pkg/plugins/go.sum",
+      "pkg/services/authz/zanzana/store/migration/migrator.go",
+      "pkg/services/authz/zanzana/store/store.go",
+      "pkg/storage/unified/resource/kv/go.mod",
+      "pkg/storage/unified/resource/kv/go.sum"
+    ],
+    "findings": 392,
+    "files_with_findings": 116,
+    "files_analysed": 6759,
+    "selectivity": 0.0172,
+    "note": null,
+    "seconds": 142
+  },
+  {
+    "id": "webapp/directus@a5c9e95c817b",
+    "repo": "directus/directus",
+    "sha": "a5c9e95c817b0fae126aa9e126cef77833865625",
+    "parent": "8d4cd86783bcbf5444eaf290e8dcecb33929300e",
+    "advisory": "GHSA-XJXQ-PJ7H-G676",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "Updated MailService template rendering (#27811)",
+    "languages": [
+      "typescript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      ".changeset/fix-lfi-path-traversal.md",
+      "api/src/services/mail/index.test.ts",
+      "api/src/services/mail/index.ts"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "api/src/services/mail/index.ts"
+    ],
+    "matched_at_sink": [
+      "api/src/services/mail/index.ts"
+    ],
+    "wanted_files": [
+      ".changeset/fix-lfi-path-traversal.md",
+      "api/src/services/mail/index.ts"
+    ],
+    "findings": 404,
+    "files_with_findings": 66,
+    "files_analysed": 2554,
+    "selectivity": 0.0258,
+    "note": null,
+    "seconds": 55
+  }
+]

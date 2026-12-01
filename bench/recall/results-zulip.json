@@ -1,0 +1,332 @@
+[
+  {
+    "id": "webapp/zulip@2d4530854673",
+    "repo": "zulip/zulip",
+    "sha": "2d4530854673d78d2212ec91523135452dbd75fb",
+    "parent": "4f748fb627b3ff6a9202877b5ba4b658d77e2edc",
+    "advisory": "CVE-2020-10935",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "CVE-2020-10935: Fix XSS vulnerability in local link rewriting.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "zerver/lib/bugdown/__init__.py",
+      "zerver/tests/fixtures/markdown_test_cases.json"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "zerver/lib/bugdown/__init__.py"
+    ],
+    "matched_at_sink": [
+      "zerver/lib/bugdown/__init__.py"
+    ],
+    "wanted_files": [
+      "zerver/lib/bugdown/__init__.py"
+    ],
+    "findings": 181,
+    "files_with_findings": 34,
+    "files_analysed": 1045,
+    "selectivity": 0.0325,
+    "note": null,
+    "seconds": 28
+  },
+  {
+    "id": "webapp/zulip@64856d858e2a",
+    "repo": "zulip/zulip",
+    "sha": "64856d858e2afcc028d368d58c442757ac28ee51",
+    "parent": "c9796ba7f7632bf06d3391c3bfde27304b6ae12a",
+    "advisory": "CVE-2020-10935",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "CVE-2020-10935: Fix XSS vulnerability in local link rewriting.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "zerver/lib/bugdown/__init__.py",
+      "zerver/tests/fixtures/markdown_test_cases.json"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "zerver/lib/bugdown/__init__.py"
+    ],
+    "matched_at_sink": [
+      "zerver/lib/bugdown/__init__.py"
+    ],
+    "wanted_files": [
+      "zerver/lib/bugdown/__init__.py"
+    ],
+    "findings": 240,
+    "files_with_findings": 43,
+    "files_analysed": 1026,
+    "selectivity": 0.0419,
+    "note": null,
+    "seconds": 25
+  },
+  {
+    "id": "webapp/zulip@83380b42969a",
+    "repo": "zulip/zulip",
+    "sha": "83380b42969a4a42f3a90d3be00bf39e6d6f6e23",
+    "parent": "e88aac51058c91e6cb67d78e452f6b288487764c",
+    "advisory": "CVE-2020-12759",
+    "cwe": "CWE-79",
+    "severity": "Medium",
+    "subject": "CVE-2020-12759: Fix reflected XSS vulnerability in Dropbox webhook.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "zerver/webhooks/dropbox/tests.py",
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "matched_at_sink": [
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "wanted_files": [
+      "zerver/webhooks/dropbox/tests.py",
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "findings": 240,
+    "files_with_findings": 43,
+    "files_analysed": 1026,
+    "selectivity": 0.0419,
+    "note": null,
+    "seconds": 25
+  },
+  {
+    "id": "webapp/zulip@87f7874a79ab",
+    "repo": "zulip/zulip",
+    "sha": "87f7874a79abe5be70a7a67258da957c4efe0bda",
+    "parent": "a0a7170f48a42500c1f0af980467592c466995a3",
+    "advisory": "CVE-2020-12759",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "CVE-2020-12759: Fix reflected XSS vulnerability in Dropbox webhook.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "zerver/webhooks/dropbox/tests.py",
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "matched_at_sink": [
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "wanted_files": [
+      "zerver/webhooks/dropbox/tests.py",
+      "zerver/webhooks/dropbox/view.py"
+    ],
+    "findings": 147,
+    "files_with_findings": 33,
+    "files_analysed": 1074,
+    "selectivity": 0.0307,
+    "note": null,
+    "seconds": 30
+  },
+  {
+    "id": "webapp/zulip@e090027adcbf",
+    "repo": "zulip/zulip",
+    "sha": "e090027adcbf62737d5b1f83a9618a9500a49321",
+    "parent": "05a17e585429c7c55e126c56426be3258aa2846c",
+    "advisory": "CVE-2022-23656",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "CVE-2022-23656: Fix cross-site scripting vulnerability in tooltips.",
+    "languages": [
+      "javascript",
+      "typescript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "static/js/popover_menus.js",
+      "static/js/recent_topics_ui.js",
+      "static/js/rendered_markdown.js",
+      "static/js/timerender.ts",
+      "static/js/tippyjs.js",
+      "static/js/ui_init.js",
+      "static/templates/compose.hbs",
+      "static/templates/compose_control_buttons.hbs",
+      "static/templates/recent_topic_row.hbs",
+      "static/templates/right_sidebar.hbs"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "static/js/popover_menus.js",
+      "static/js/recent_topics_ui.js",
+      "static/js/rendered_markdown.js",
+      "static/js/ui_init.js"
+    ],
+    "matched_at_sink": [
+      "static/js/popover_menus.js",
+      "static/js/recent_topics_ui.js",
+      "static/js/rendered_markdown.js",
+      "static/js/ui_init.js"
+    ],
+    "wanted_files": [
+      "static/js/popover_menus.js",
+      "static/js/recent_topics_ui.js",
+      "static/js/rendered_markdown.js",
+      "static/js/timerender.ts",
+      "static/js/tippyjs.js",
+      "static/js/ui_init.js",
+      "static/templates/compose.hbs",
+      "static/templates/compose_control_buttons.hbs",
+      "static/templates/recent_topic_row.hbs",
+      "static/templates/right_sidebar.hbs"
+    ],
+    "findings": 419,
+    "files_with_findings": 47,
+    "files_analysed": 469,
+    "selectivity": 0.1002,
+    "note": null,
+    "seconds": 33
+  },
+  {
+    "id": "webapp/zulip@2f6c5a883e10",
+    "repo": "zulip/zulip",
+    "sha": "2f6c5a883e106aa82a570d3d1f243993284b70f3",
+    "parent": "36e97f8121a19a7955e666d24a80ea2cf3d0b75a",
+    "advisory": "CVE-2023-22735",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "CVE-2023-22735: Provide the Content-Disposition header from S3.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "puppet/zulip/files/nginx/zulip-include-frontend/uploads-internal.conf",
+      "puppet/zulip/templates/nginx/s3-cache.template.erb",
+      "zerver/lib/upload/s3.py",
+      "zerver/views/upload.py"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "zerver/views/upload.py"
+    ],
+    "matched_at_sink": [
+      "zerver/views/upload.py"
+    ],
+    "wanted_files": [
+      "puppet/zulip/files/nginx/zulip-include-frontend/uploads-internal.conf",
+      "puppet/zulip/templates/nginx/s3-cache.template.erb",
+      "zerver/lib/upload/s3.py",
+      "zerver/views/upload.py"
+    ],
+    "findings": 116,
+    "files_with_findings": 37,
+    "files_analysed": 1369,
+    "selectivity": 0.027,
+    "note": null,
+    "seconds": 40
+  },
+  {
+    "id": "webapp/zulip@3ca131743b00",
+    "repo": "zulip/zulip",
+    "sha": "3ca131743b00f42bad8edbac4ef92656d954c629",
+    "parent": "5f7727888c7b8058b2b708ea228ccf6c61409a17",
+    "advisory": "CVE-2023-33186",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "CVE-2023-33186: Fix topic tooltip cross-site scripting vulnerability.",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "web/src/tippyjs.js",
+      "web/templates/narrow_tooltip.hbs",
+      "web/templates/tooltip_templates.hbs"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "web/src/tippyjs.js"
+    ],
+    "matched_at_sink": [
+      "web/src/tippyjs.js"
+    ],
+    "wanted_files": [
+      "web/src/tippyjs.js",
+      "web/templates/narrow_tooltip.hbs",
+      "web/templates/tooltip_templates.hbs"
+    ],
+    "findings": 412,
+    "files_with_findings": 37,
+    "files_analysed": 310,
+    "selectivity": 0.1194,
+    "note": null,
+    "seconds": 23
+  },
+  {
+    "id": "webapp/zulip@2df49e7750ce",
+    "repo": "zulip/zulip",
+    "sha": "2df49e7750ce3fc49ef1d44b1c4ece654d4b754c",
+    "parent": "3d437bec266c840b43543307c2567f95679c631a",
+    "advisory": "CVE-2026-26058",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "CVE-2026-26058: Protect again path traversal when importing uploads.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "zerver/lib/import_realm.py"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "zerver/lib/import_realm.py"
+    ],
+    "findings": 235,
+    "files_with_findings": 43,
+    "files_analysed": 1935,
+    "selectivity": 0.0222,
+    "note": null,
+    "seconds": 78
+  },
+  {
+    "id": "webapp/zulip@418c57a95175",
+    "repo": "zulip/zulip",
+    "sha": "418c57a9517508a5c2ab303902fd6c3f97804ca0",
+    "parent": "7f8ec8b8e395e70033ab116f41cd38266c472d20",
+    "advisory": "CVE-2026-26058",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "CVE-2026-26058: Protect again path traversal when importing uploads.",
+    "languages": [
+      "python"
+    ],
+    "language": "PYTHONSRC",
+    "files": [
+      "zerver/lib/import_realm.py"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "zerver/lib/import_realm.py"
+    ],
+    "findings": 227,
+    "files_with_findings": 47,
+    "files_analysed": 1988,
+    "selectivity": 0.0236,
+    "note": null,
+    "seconds": 67
+  }
+]

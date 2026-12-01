@@ -39,6 +39,9 @@ def is_source(path: str) -> bool:
 
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
+    # an explicit cwd: these git calls delete and recreate the work tree, and a subprocess that
+    # inherits a deleted cwd fails with "Unable to read current working directory"
+    kw.setdefault("cwd", str(ROOT))
     return subprocess.run(cmd, capture_output=True, text=True, **kw)
 
 
@@ -70,7 +73,11 @@ def analyse(src: pathlib.Path, out: pathlib.Path, language: str, timeout: int) -
     shutil.rmtree(out, ignore_errors=True)
     build = run([RUNNER, "run", "--in", str(src), "--out", str(out), "--language", language], timeout=timeout)
     if not (out / "cpg.bin").exists():
-        print(f"   build failed: {build.stderr.strip().splitlines()[-1][:160] if build.stderr else '?'}")
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "build.log").write_text((build.stdout or "") + (build.stderr or ""))
+        tail = [l for l in (build.stderr or "").splitlines() if l.strip()][-1:] or ["no output"]
+        print(f"   build failed: {tail[0][:160]}")
+        shutil.copy(out / "build.log", WORK / "last-build-failure.log")
         return None
     run([RUNNER, "flows", "--cpg", str(out / "cpg.bin"), "--out", str(out)], timeout=timeout)
     flows = out / "flows.json"
@@ -133,7 +140,15 @@ def main() -> int:
         # i.e. roughly the chance of hitting the right file by accident.
         analysed = json.loads((out / "stats.json").read_text()).get("files") if (out / "stats.json").exists() else None
         selectivity = round(len(hit_files) / analysed, 4) if analysed else None
-        outcome = "hit" if hits else "miss"
+        # A run that parsed nothing is not a miss. "We looked and found nothing" and "we never
+        # looked" are different answers, and scoring the second as the first would flatter the
+        # denominator rather than the numerator -- but it would still be a lie about what happened.
+        if not analysed:
+            outcome = "nothing-analysed"
+        elif hits:
+            outcome = "hit"
+        else:
+            outcome = "miss"
         print(f"   {outcome}: {len(report['results'])} findings in {len(hit_files)}/{analysed} files "
               f"(selectivity {selectivity}), wanted {wanted}")
         results.append({
@@ -149,6 +164,9 @@ def main() -> int:
     for r in results:
         counts[r["outcome"]] = counts.get(r["outcome"], 0) + 1
     scored = counts.get("hit", 0) + counts.get("miss", 0)
+    unmeasured = sum(v for k, v in counts.items() if k not in ("hit", "miss"))
+    if unmeasured:
+        print(f"not measurable: {unmeasured} (timeouts, build failures, empty parses) -- excluded from the ratio")
     print("\n" + "=" * 60)
     print("outcomes:", counts)
     if scored:

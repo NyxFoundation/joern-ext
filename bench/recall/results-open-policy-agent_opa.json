@@ -1,0 +1,35 @@
+[
+  {
+    "id": "webapp/opa@ad2063247a14",
+    "repo": "open-policy-agent/opa",
+    "sha": "ad2063247a14711882f18c387a511fc8094aa79c",
+    "parent": "24ff9cfb3ad0a6a5629f0b21458982d325ee03c5",
+    "advisory": "GHSA-6M8W-JC87-6CR7",
+    "cwe": "CWE-74",
+    "severity": "High",
+    "subject": "Merge commit from fork",
+    "languages": [
+      "go"
+    ],
+    "language": "GOLANG",
+    "files": [
+      "v1/server/server.go",
+      "v1/server/server_test.go",
+      "v1/test/e2e/metrics/metrics_test.go"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "v1/server/server.go"
+    ],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "v1/server/server.go"
+    ],
+    "findings": 232,
+    "files_with_findings": 63,
+    "files_analysed": 3529,
+    "selectivity": 0.0179,
+    "note": null,
+    "seconds": 530
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "webapp/directus@a5c9e95c817b",
+    "repo": "directus/directus",
+    "sha": "a5c9e95c817b0fae126aa9e126cef77833865625",
+    "parent": "8d4cd86783bcbf5444eaf290e8dcecb33929300e",
+    "advisory": "GHSA-XJXQ-PJ7H-G676",
+    "cwe": "CWE-22",
+    "severity": "High",
+    "subject": "Updated MailService template rendering (#27811)",
+    "languages": [
+      "typescript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      ".changeset/fix-lfi-path-traversal.md",
+      "api/src/services/mail/index.test.ts",
+      "api/src/services/mail/index.ts"
+    ],
+    "outcome": "hit",
+    "matched_files": [
+      "api/src/services/mail/index.ts"
+    ],
+    "matched_at_sink": [
+      "api/src/services/mail/index.ts"
+    ],
+    "wanted_files": [
+      ".changeset/fix-lfi-path-traversal.md",
+      "api/src/services/mail/index.ts"
+    ],
+    "findings": 404,
+    "files_with_findings": 66,
+    "files_analysed": 2554,
+    "selectivity": 0.0258,
+    "note": null,
+    "seconds": 55
+  }
+]

@@ -1,0 +1,491 @@
+[
+  {
+    "id": "webapp/discourse@68b4fe4cf876",
+    "repo": "discourse/discourse",
+    "sha": "68b4fe4cf876ba4838dfc797655a038d34d2b27f",
+    "parent": "695b44269b9d09250a44aa40ff8a5ba4f96064f2",
+    "advisory": "GHSA-RCC5-28R3-23RR",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "SECURITY: Expand and improve SSRF Protections (#18815)",
+    "languages": [
+      "javascript",
+      "ruby"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "Gemfile.lock",
+      "app/assets/javascripts/admin/addon/controllers/admin-web-hooks-show.js",
+      "app/assets/javascripts/admin/addon/controllers/modals/admin-install-theme.js",
+      "app/assets/javascripts/admin/addon/templates/modal/admin-install-theme.hbs",
+      "app/assets/javascripts/discourse/tests/acceptance/admin-install-theme-modal-test.js",
+      "app/assets/javascripts/discourse/tests/acceptance/themes-test.js",
+      "app/controllers/admin/themes_controller.rb",
+      "app/controllers/admin/web_hooks_controller.rb",
+      "app/jobs/regular/emit_web_hook_event.rb",
+      "app/models/remote_theme.rb",
+      "app/models/web_hook.rb",
+      "app/services/web_hook_emitter.rb",
+      "config/initializers/000-zeitwerk.rb",
+      "config/locales/client.en.yml",
+      "config/locales/server.en.yml",
+      "lib/final_destination.rb",
+      "lib/final_destination/faraday_adapter.rb",
+      "lib/final_destination/http.rb",
+      "lib/final_destination/resolver.rb",
+      "lib/final_destination/ssrf_detector.rb",
+      "lib/git_url.rb",
+      "lib/onebox/engine/google_maps_onebox.rb",
+      "lib/onebox/helpers.rb",
+      "lib/onebox/status_check.rb",
+      "lib/theme_store/git_importer.rb",
+      "spec/jobs/emit_web_hook_event_spec.rb",
+      "spec/lib/cooked_post_processor_spec.rb",
+      "spec/lib/final_destination/http_spec.rb",
+      "spec/lib/final_destination/resolver_spec.rb",
+      "spec/lib/final_destination/ssrf_detector_spec.rb",
+      "spec/lib/final_destination_spec.rb",
+      "spec/lib/git_url_spec.rb",
+      "spec/lib/onebox/helpers_spec.rb",
+      "spec/lib/onebox/status_check_spec.rb",
+      "spec/lib/theme_store/git_importer_spec.rb",
+      "spec/models/remote_theme_spec.rb",
+      "spec/models/web_hook_spec.rb",
+      "spec/requests/admin/themes_controller_spec.rb",
+      "spec/requests/admin/web_hooks_controller_spec.rb",
+      "spec/services/themes_spec.rb",
+      "spec/support/final_destination_helper.rb",
+      "spec/support/mock_git_importer.rb"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "Gemfile.lock",
+      "app/assets/javascripts/admin/addon/controllers/admin-web-hooks-show.js",
+      "app/assets/javascripts/admin/addon/controllers/modals/admin-install-theme.js",
+      "app/assets/javascripts/admin/addon/templates/modal/admin-install-theme.hbs",
+      "app/controllers/admin/themes_controller.rb",
+      "app/controllers/admin/web_hooks_controller.rb",
+      "app/jobs/regular/emit_web_hook_event.rb",
+      "app/models/remote_theme.rb",
+      "app/models/web_hook.rb",
+      "app/services/web_hook_emitter.rb",
+      "config/initializers/000-zeitwerk.rb",
+      "config/locales/client.en.yml",
+      "config/locales/server.en.yml",
+      "lib/final_destination.rb",
+      "lib/final_destination/faraday_adapter.rb",
+      "lib/final_destination/http.rb",
+      "lib/final_destination/resolver.rb",
+      "lib/final_destination/ssrf_detector.rb",
+      "lib/git_url.rb",
+      "lib/onebox/engine/google_maps_onebox.rb",
+      "lib/onebox/helpers.rb",
+      "lib/onebox/status_check.rb",
+      "lib/theme_store/git_importer.rb"
+    ],
+    "findings": 110,
+    "files_with_findings": 7,
+    "files_analysed": 1777,
+    "selectivity": 0.0039,
+    "note": null,
+    "seconds": 52
+  },
+  {
+    "id": "webapp/discourse@ec9734bc42e6",
+    "repo": "discourse/discourse",
+    "sha": "ec9734bc42e6b3de8ccaf966ac1a19f9c24fc66e",
+    "parent": "65820e8ac1a52ff1513f76ae6ea080e2585c7354",
+    "advisory": "GHSA-RCC5-28R3-23RR",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "SECURITY: Expand and improve SSRF Protections (stable) (#18816)",
+    "languages": [
+      "javascript",
+      "ruby"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "Gemfile",
+      "Gemfile.lock",
+      "app/assets/javascripts/admin/addon/controllers/admin-web-hooks-show.js",
+      "app/assets/javascripts/admin/addon/controllers/modals/admin-install-theme.js",
+      "app/assets/javascripts/admin/addon/templates/modal/admin-install-theme.hbs",
+      "app/assets/javascripts/discourse/tests/acceptance/admin-install-theme-modal-test.js",
+      "app/controllers/admin/themes_controller.rb",
+      "app/controllers/admin/web_hooks_controller.rb",
+      "app/jobs/regular/emit_web_hook_event.rb",
+      "app/models/remote_theme.rb",
+      "app/models/web_hook.rb",
+      "app/services/web_hook_emitter.rb",
+      "config/initializers/000-zeitwerk.rb",
+      "config/locales/client.en.yml",
+      "config/locales/server.en.yml",
+      "lib/final_destination.rb",
+      "lib/final_destination/faraday_adapter.rb",
+      "lib/final_destination/http.rb",
+      "lib/final_destination/resolver.rb",
+      "lib/final_destination/ssrf_detector.rb",
+      "lib/git_url.rb",
+      "lib/onebox/engine/google_maps_onebox.rb",
+      "lib/onebox/helpers.rb",
+      "lib/onebox/status_check.rb",
+      "lib/theme_store/git_importer.rb",
+      "lib/zeitwerk_config.rb",
+      "spec/components/cooked_post_processor_spec.rb",
+      "spec/components/final_destination_spec.rb",
+      "spec/components/theme_store/git_importer_spec.rb",
+      "spec/jobs/emit_web_hook_event_spec.rb",
+      "spec/lib/final_destination/http_spec.rb",
+      "spec/lib/final_destination/resolver_spec.rb",
+      "spec/lib/final_destination/ssrf_detector_spec.rb",
+      "spec/lib/git_url_spec.rb",
+      "spec/lib/onebox/helpers_spec.rb",
+      "spec/lib/onebox/status_check_spec.rb",
+      "spec/models/remote_theme_spec.rb",
+      "spec/models/web_hook_spec.rb",
+      "spec/requests/admin/themes_controller_spec.rb",
+      "spec/requests/admin/web_hooks_controller_spec.rb",
+      "spec/services/themes_spec.rb",
+      "spec/support/final_destination_helper.rb",
+      "spec/support/mock_git_importer.rb"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "Gemfile",
+      "Gemfile.lock",
+      "app/assets/javascripts/admin/addon/controllers/admin-web-hooks-show.js",
+      "app/assets/javascripts/admin/addon/controllers/modals/admin-install-theme.js",
+      "app/assets/javascripts/admin/addon/templates/modal/admin-install-theme.hbs",
+      "app/controllers/admin/themes_controller.rb",
+      "app/controllers/admin/web_hooks_controller.rb",
+      "app/jobs/regular/emit_web_hook_event.rb",
+      "app/models/remote_theme.rb",
+      "app/models/web_hook.rb",
+      "app/services/web_hook_emitter.rb",
+      "config/initializers/000-zeitwerk.rb",
+      "config/locales/client.en.yml",
+      "config/locales/server.en.yml",
+      "lib/final_destination.rb",
+      "lib/final_destination/faraday_adapter.rb",
+      "lib/final_destination/http.rb",
+      "lib/final_destination/resolver.rb",
+      "lib/final_destination/ssrf_detector.rb",
+      "lib/git_url.rb",
+      "lib/onebox/engine/google_maps_onebox.rb",
+      "lib/onebox/helpers.rb",
+      "lib/onebox/status_check.rb",
+      "lib/theme_store/git_importer.rb",
+      "lib/zeitwerk_config.rb"
+    ],
+    "findings": 263,
+    "files_with_findings": 12,
+    "files_analysed": 2792,
+    "selectivity": 0.0043,
+    "note": null,
+    "seconds": 51
+  },
+  {
+    "id": "webapp/discourse@e75cf456e8e3",
+    "repo": "discourse/discourse",
+    "sha": "e75cf456e8e318290c569bd6e8fa0f2586ffc530",
+    "parent": "a53910e606031747a13e14337be4541ecb0789f6",
+    "advisory": "GHSA-5976-77MJ-M4H3",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "SECURITY: Restrict group SMTP test to admins and block internal hosts",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/controllers/groups_controller.rb",
+      "config/locales/server.en.yml",
+      "spec/requests/groups_controller_spec.rb"
+    ],
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/discourse@46edb174e237",
+    "repo": "discourse/discourse",
+    "sha": "46edb174e237c6e57bda9c494160da0a174fe70d",
+    "parent": "0b4e6ff170362823d1cfe2a1a096785d0d77ee83",
+    "advisory": "GHSA-XG68-Q7FF-6GQM",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "SECURITY: Stored XSS via unescaped assignee name",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "frontend/discourse/app/components/post/small-action.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/assigned-to-first-post.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/topic-level-assign-menu.js",
+      "plugins/discourse-assign/assets/javascripts/discourse/initializers/extend-for-assigns.js",
+      "plugins/discourse-assign/test/javascripts/acceptance/assigned-topic-test.js"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "frontend/discourse/app/components/post/small-action.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/assigned-to-first-post.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/topic-level-assign-menu.js",
+      "plugins/discourse-assign/assets/javascripts/discourse/initializers/extend-for-assigns.js"
+    ],
+    "findings": 73,
+    "files_with_findings": 3,
+    "files_analysed": 2107,
+    "selectivity": 0.0014,
+    "note": null,
+    "seconds": 46
+  },
+  {
+    "id": "webapp/discourse@080408b93d00",
+    "repo": "discourse/discourse",
+    "sha": "080408b93d00305b51d71f63f755f43fa601884d",
+    "parent": "81fd89e744058e509412158e5e6ac90c856ade64",
+    "advisory": "GHSA-378J-CCW4-4FWH",
+    "cwe": "CWE-601",
+    "severity": "Medium",
+    "subject": "SECURITY: Validate sso_destination_url cookie to prevent open redirect",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/controllers/static_controller.rb",
+      "spec/requests/static_controller_spec.rb"
+    ],
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/discourse@05e3da2a670c",
+    "repo": "discourse/discourse",
+    "sha": "05e3da2a670cfd499649128b6c955b552451240b",
+    "parent": "6365ac20dcae06c46c41062741fbee507386b9d7",
+    "advisory": "GHSA-H2H4-767X-6PC8",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "SECURITY: XSS on category description update via API",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/models/category.rb",
+      "spec/models/category_spec.rb",
+      "spec/requests/categories_controller_spec.rb"
+    ],
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/discourse@81497765aa8b",
+    "repo": "discourse/discourse",
+    "sha": "81497765aa8b62ab37b6b0a74886b17702fbfbe4",
+    "parent": "1c2a506412cb9f235536e33cd4e6b5710949a656",
+    "advisory": "GHSA-5976-77MJ-M4H3",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "SECURITY: Restrict group SMTP test to admins and block internal hosts [backport 2026.1]",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/controllers/groups_controller.rb",
+      "config/locales/server.en.yml",
+      "spec/requests/groups_controller_spec.rb"
+    ],
+    "outcome": "nothing-analysed",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "app/controllers/groups_controller.rb",
+      "config/locales/server.en.yml"
+    ],
+    "findings": 0,
+    "files_with_findings": 0,
+    "files_analysed": null,
+    "selectivity": null,
+    "note": "nothing was tagged in this project: no source, no entry point and no sink. No reachability question could be asked, so this result says nothing about the code.",
+    "seconds": 8
+  },
+  {
+    "id": "webapp/discourse@036c7a595289",
+    "repo": "discourse/discourse",
+    "sha": "036c7a5952892a96cc17787eff33e2ff211dfa07",
+    "parent": "af49dd35e29cce108787e3c1b60376dff50a7e90",
+    "advisory": "GHSA-5976-77MJ-M4H3",
+    "cwe": "CWE-918",
+    "severity": "High",
+    "subject": "SECURITY: Restrict group SMTP test to admins and block internal hosts [backport 2026.2]",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/controllers/groups_controller.rb",
+      "config/locales/server.en.yml",
+      "spec/requests/groups_controller_spec.rb"
+    ],
+    "outcome": "nothing-analysed",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "app/controllers/groups_controller.rb",
+      "config/locales/server.en.yml"
+    ],
+    "findings": 0,
+    "files_with_findings": 0,
+    "files_analysed": 0,
+    "selectivity": null,
+    "note": "nothing was tagged in this project: no source, no entry point and no sink. No reachability question could be asked, so this result says nothing about the code.",
+    "seconds": 13
+  },
+  {
+    "id": "webapp/discourse@e227a5d4d37a",
+    "repo": "discourse/discourse",
+    "sha": "e227a5d4d37a8af08539da4bdd50e54a7e5ead11",
+    "parent": "985515456434390b17e10ae6aec611cc83544e16",
+    "advisory": "GHSA-XG68-Q7FF-6GQM",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "SECURITY: Stored XSS via unescaped assignee name [backport 2026.1]",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "frontend/discourse/app/components/post/small-action.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/assigned-to-first-post.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/topic-level-assign-menu.js",
+      "plugins/discourse-assign/assets/javascripts/discourse/initializers/extend-for-assigns.js",
+      "plugins/discourse-assign/test/javascripts/acceptance/assigned-topic-test.js"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "frontend/discourse/app/components/post/small-action.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/assigned-to-first-post.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/topic-level-assign-menu.js",
+      "plugins/discourse-assign/assets/javascripts/discourse/initializers/extend-for-assigns.js"
+    ],
+    "findings": 73,
+    "files_with_findings": 3,
+    "files_analysed": 2050,
+    "selectivity": 0.0015,
+    "note": null,
+    "seconds": 38
+  },
+  {
+    "id": "webapp/discourse@a299ff694b31",
+    "repo": "discourse/discourse",
+    "sha": "a299ff694b31afb1ae248ec0d3bcd02f3f1ab535",
+    "parent": "1b49d131c2b5230813caab1563cb280e35ce6ee4",
+    "advisory": "GHSA-XG68-Q7FF-6GQM",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "SECURITY: Stored XSS via unescaped assignee name [backport 2026.2]",
+    "languages": [
+      "javascript"
+    ],
+    "language": "JSSRC",
+    "files": [
+      "frontend/discourse/app/components/post/small-action.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/assigned-to-first-post.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/topic-level-assign-menu.js",
+      "plugins/discourse-assign/assets/javascripts/discourse/initializers/extend-for-assigns.js",
+      "plugins/discourse-assign/test/javascripts/acceptance/assigned-topic-test.js"
+    ],
+    "outcome": "miss",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "frontend/discourse/app/components/post/small-action.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/assigned-to-first-post.gjs",
+      "plugins/discourse-assign/assets/javascripts/discourse/components/topic-level-assign-menu.js",
+      "plugins/discourse-assign/assets/javascripts/discourse/initializers/extend-for-assigns.js"
+    ],
+    "findings": 73,
+    "files_with_findings": 3,
+    "files_analysed": 2117,
+    "selectivity": 0.0014,
+    "note": null,
+    "seconds": 42
+  },
+  {
+    "id": "webapp/discourse@8c8cae07c9c8",
+    "repo": "discourse/discourse",
+    "sha": "8c8cae07c9c8413e7143a2cdf3361dd0cd9855a0",
+    "parent": "baa355c11b565fcf632e8fdbe8427569bb6bf4bd",
+    "advisory": "GHSA-378J-CCW4-4FWH",
+    "cwe": "CWE-601",
+    "severity": "High",
+    "subject": "SECURITY: Validate sso_destination_url cookie to prevent open redirect [backport 2026.1]",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/controllers/static_controller.rb",
+      "spec/requests/static_controller_spec.rb"
+    ],
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/discourse@ad7910ff0134",
+    "repo": "discourse/discourse",
+    "sha": "ad7910ff01349b5c6a1b00cd6e9fe5ad0b1a0d69",
+    "parent": "a73840535be8aa7676a76789a1f0591c3d71e8ac",
+    "advisory": "GHSA-378J-CCW4-4FWH",
+    "cwe": "CWE-601",
+    "severity": "High",
+    "subject": "SECURITY: Validate sso_destination_url cookie to prevent open redirect [backport 2026.2]",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/controllers/static_controller.rb",
+      "spec/requests/static_controller_spec.rb"
+    ],
+    "outcome": "timeout"
+  },
+  {
+    "id": "webapp/discourse@0320eb82e232",
+    "repo": "discourse/discourse",
+    "sha": "0320eb82e232e234ce4af2225ee3ca6423f75cd2",
+    "parent": "e725977dbc9583457294100fb1ae0550ba866e67",
+    "advisory": "GHSA-H2H4-767X-6PC8",
+    "cwe": "CWE-79",
+    "severity": "High",
+    "subject": "SECURITY: XSS on category description update via API [backport 2026.1]",
+    "languages": [
+      "ruby"
+    ],
+    "language": "RUBYSRC",
+    "files": [
+      "app/models/category.rb",
+      "spec/models/category_spec.rb",
+      "spec/requests/categories_controller_spec.rb"
+    ],
+    "outcome": "nothing-analysed",
+    "matched_files": [],
+    "matched_at_sink": [],
+    "wanted_files": [
+      "app/models/category.rb"
+    ],
+    "findings": 0,
+    "files_with_findings": 0,
+    "files_analysed": 0,
+    "selectivity": null,
+    "note": "nothing was tagged in this project: no source, no entry point and no sink. No reachability question could be asked, so this result says nothing about the code.",
+    "seconds": 13
+  }
+]
