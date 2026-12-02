@@ -70,6 +70,14 @@ object SourcesAndSinks {
     */
   final case class CodeRule(category: String, what: String, pattern: Regex) extends Rule
 
+  /** An argument that the call writes into, rather than a value it returns.
+    *
+    * C reads through out-parameters: `recv(sock, buf, len, 0)` returns a count and puts the data in `buf`. Tagging the
+    * call marks the count, which is not where the input is, so the flow starts nowhere. This tags the argument. `index`
+    * is 1-based, 0 being the receiver, the same convention as everywhere else here.
+    */
+  final case class ArgumentRule(category: String, what: String, names: Set[String], index: Int) extends Rule
+
   final case class LanguageRules(languages: Set[String], prefix: String, sources: List[Rule], sinks: List[Rule])
 
   private def r(p: String): Regex = p.r
@@ -881,7 +889,13 @@ object SourcesAndSinks {
       CallRule("input", "environment", Set("getenv", "secure_getenv", "getenv_s")),
       CallRule("input", "stdin", Set("gets", "fgets", "getline", "getdelim", "scanf", "fscanf", "sscanf", "vscanf")),
       CallRule("input", "file", Set("fread", "read", "pread", "readv", "readlink", "fgetc", "getc")),
-      CallRule("input", "network", Set("recv", "recvfrom", "recvmsg", "accept", "accept4"))
+      CallRule("input", "network", Set("recv", "recvfrom", "recvmsg", "accept", "accept4")),
+      // the same calls again, this time tagging the buffer they fill. `recv` returns a byte count; the bytes
+      // themselves land in argument 2, and tagging only the call marks the count.
+      ArgumentRule("input", "out-parameter", Set("recv", "recvfrom", "read", "pread", "fread"), 2),
+      ArgumentRule("input", "out-parameter", Set("gets", "fgets", "getline", "readlink"), 1),
+      ArgumentRule("input", "out-parameter", Set("scanf"), 2),
+      ArgumentRule("input", "out-parameter", Set("fscanf", "sscanf"), 3)
     ),
     sinks = List(
       // the classic unbounded copies: the destination has no length, so the source's length decides
@@ -1035,6 +1049,11 @@ class SourceSinkTagPass(cpg: Cpg) extends CpgPass(cpg) {
             .foreach(tag(_, tagName, rule))
         case CodeRule(_, _, pattern) =>
           calls.filter(c => pattern.findFirstIn(c.code).isDefined).foreach(tag(_, tagName, rule))
+        case ArgumentRule(_, _, names, index) =>
+          calls
+            .filter(c => names.contains(c.name))
+            .flatMap(_.argument.find(_.argumentIndex == index))
+            .foreach(tag(_, tagName, rule))
         case ParameterRule(_, _, typePattern) =>
           parameters
             .filter(p => typePattern.matches(p.typeFullName) || typePattern.matches(p.code))
