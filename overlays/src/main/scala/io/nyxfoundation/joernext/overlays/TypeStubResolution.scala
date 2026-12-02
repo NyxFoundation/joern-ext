@@ -20,8 +20,17 @@ import scala.util.Using
   */
 object TypeStubs {
 
-  /** What a name yields: a function or method yields its results, a field or package variable its own type. */
-  type Table = Map[String, Seq[String]]
+  /** One declaration.
+    *
+    * @param yields
+    *   what using the name gives: a function or method yields its results, a field or package variable its own type.
+    * @param declaredBy
+    *   the type the body actually lives on, when the name is reached through another type -- Go's promoted methods,
+    *   where `testing.T.Fatal` is in `testing.T`'s method set but written on the embedded `testing.common`.
+    */
+  case class Entry(yields: Seq[String], declaredBy: Option[String])
+
+  type Table = Map[String, Entry]
 
   def load(language: String): Table = {
     val resource = s"types/${language.toLowerCase}.types"
@@ -34,11 +43,12 @@ object TypeStubs {
     source
       .getLines()
       .flatMap { line =>
-        line.split("\t", 2) match {
-          case Array(name, yields) if name.nonEmpty =>
-            Some(name -> yields.split(",").map(_.trim).filter(_.nonEmpty).toSeq)
-          case Array(name) if name.nonEmpty => Some(name -> Seq.empty)
-          case _                            => None
+        line.split("\t", 3).toList match {
+          case name :: rest if name.nonEmpty =>
+            val yields     = rest.headOption.getOrElse("").split(",").map(_.trim).filter(_.nonEmpty).toSeq
+            val declaredBy = rest.drop(1).headOption.map(_.trim).filter(_.nonEmpty)
+            Some(name -> Entry(yields, declaredBy))
+          case _ => None
         }
       }
       .toMap
@@ -80,7 +90,7 @@ class TypeStubResolutionPass(cpg: Cpg, table: TypeStubs.Table) extends CpgPass(c
     cpg.method.map(m => m.fullName.takeWhile(_ != ':') -> Seq(m.methodReturn.typeFullName)).toMap
 
   private def yieldsOf(name: String): Option[Seq[String]] =
-    table.get(name).orElse(fromCpg.get(name).filterNot(_.forall(isUnknownType)))
+    table.get(name).map(_.yields).orElse(fromCpg.get(name).filterNot(_.forall(isUnknownType)))
 
   /** A pointer, a slice of, or a map of some type is still reached through that type's name. */
   private def bare(typeFullName: String): String = typeFullName.stripPrefix("*").stripPrefix("[]")

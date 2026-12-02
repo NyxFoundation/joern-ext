@@ -127,15 +127,25 @@ oauth2-proxy, 238 files:
 | | exact | conflict | extra | untyped | agreement | coverage |
 |---|---|---|---|---|---|---|
 | as measured first | 66.7% | 5.0% | 9.8% | **18.4%** | 0.818 | 0.756 |
-| with the bundled standard-library stubs | 70.8% | 5.0% | 10.2% | 14.0% | 0.823 | 0.801 |
-| with `--types` for the dependency closure | **72.9%** | 5.1% | 12.4% | **9.7%** | 0.807 | **0.823** |
+| standard-library stubs | 70.8% | 5.0% | 10.2% | 14.0% | 0.823 | 0.801 |
+| + `--types` for the dependency closure | 72.9% | 5.1% | 12.4% | 9.7% | 0.807 | 0.823 |
+| + import scope | 75.9% | 2.8% | 12.4% | 9.0% | 0.833 | 0.857 |
+| + method sets | **78.1%** | **0.5%** | 12.4% | 9.0% | **0.858** | **0.883** |
 
-The untyped calls halved and `conflict` did not move: nothing newly resolved contradicts the
-compiler. `extra` grew because `-algo=static` has no dynamic dispatch, and most of what the stubs
+Go ends where the other three languages already were: it no longer resolves calls to the wrong
+definition. Calls that reach a real body went from 2956 to 3105 along the way, which is the part
+that decides whether taint flows.
+
+`extra` grew with the stubs because `-algo=static` has no dynamic dispatch, and most of what they
 newly resolve is a method on an interface — including oauth2-proxy's own fluent `requests.Builder`,
 whose signatures `gosrc2cpg` does not record but whose declarations the generator reads straight
-from the source. Agreement dips slightly for the same reason, which is a limit of the oracle rather
-than of the graph. See `types/README.md`.
+from the source. That is a limit of the oracle, not of the graph.
+
+One step was a regression and the benchmark caught it. The dot-import rule first fired on any call
+the project did not declare, which is every correctly resolved library call: `assert.Equal` from
+testify was moved onto `gomega.Equal` in any file that dot-imported gomega. `conflict` went up, and
+the rule now only touches a call the frontend attributed to the importing package itself, or to no
+package at all. See `types/README.md`.
 
 Three defects, all upstream in `gosrc2cpg`, none of which any findings count or resolution ratio
 would have shown:
@@ -149,9 +159,12 @@ would have shown:
 - **Methods promoted from an embedded struct are named after the wrong type.** `p.Data()` on a
   `*BitbucketProvider` that embeds `*ProviderData` becomes `BitbucketProvider.Data`, an external
   stub with no body, while the real method sits in the CPG unreached. Taint through a promoted
-  method is invisible, and Go code embeds constantly.
+  method is invisible, and Go code embeds constantly — the standard library included, where every
+  `testing.T.Fatal` is really `testing.common.Fatal`. Answered by `MethodSetResolution`.
 - **A dot-imported package is attributed to the importing one.** `. "github.com/onsi/gomega"` makes
-  `Expect(x)` read as a function of the local package.
+  `Expect(x)` read as a function of the local package. Answered by `ImportScopeResolution`, which
+  also fixes an import whose local name the frontend guessed from the path: Go takes a package's
+  name from its `package` clause, so `github.com/golang-jwt/jwt/v5` is `jwt` and not `v5`.
 
 ### A resolution ratio cannot see any of this
 
@@ -193,10 +206,13 @@ the compiler has. The 1.1% left over is code behind an `#ifdef` the two sides re
 (ARM intrinsics, mostly), which is the same cause as everything else here.
 
 **Two thirds of what the CPG calls a call is a macro reference.** `c2cpg` does not preprocess, so
-`Z_OK` becomes a call to `zlib.h:Z_OK:int(0)`, and this is not only a counting problem: 267 of them
-are function-like macros carrying arguments — `put_byte(s, c)`, `ZALLOC(strm, items, size)`,
-`send_bits(s, value, length)` — and all 142 macro "methods" are body-less external stubs. Data
-flowing into a macro stops there. In C, where macros are the idiom, that is a large hole.
+`Z_OK` becomes a call to `zlib.h:Z_OK:int(0)` and every macro "method" is a body-less external stub.
+
+That reads like a hole and is not one. The expansion is in the AST underneath the macro call, so the
+code a macro hides is analysed like any other: a sink inside `RUN(cmd)` is tagged, and taint reaches
+`system(cmd)` through `COPY(cmd, buf)`. Pinned by a test, because the stub makes it easy to assume
+otherwise — an earlier version of this file did. What the bucket measures is a difference in
+*naming*, not in reach.
 
 ## Rust
 
@@ -244,13 +260,11 @@ never instantiated.
 | Java, no classpath | javac bytecode | 48.6% | 2.3% | 23.1% | 0.970 | 0.713 |
 | C | clang `-O0` IR | 35.6% | 0 | 0% | 0.970 | 0.944 |
 | Rust, intra-crate | rustc IR | 50.0% | 0 | 0% | — | 0.993 |
-| Go, stubs + `--types` | `x/tools` static | 72.9% | 5.1% | 9.7% | 0.807 | 0.823 |
+| Go, stubs + scope + method sets | `x/tools` static | 78.1% | 0.5% | 9.0% | 0.858 | 0.883 |
 | Go, as first measured | `x/tools` static | 66.7% | 5.0% | 18.4% | 0.818 | 0.756 |
 
-Read down the `conflict` column: three of the four never resolve a call to the wrong definition, and
-Go's 5% is two known causes rather than general unreliability (promoted methods of `testing.T`
-named at the method set rather than the declaring type, and dot-imported packages attributed to the
-importing one). The work left is not accuracy of resolution, it is **reach**.
+Read down the `conflict` column: **no language now resolves a call to the wrong definition at any
+meaningful rate.** The work left is not accuracy of resolution, it is **reach**.
 
 Every time reach has improved, the cause has been the same, and it has never been a cleverer
 inference:
@@ -260,7 +274,13 @@ inference:
 | Java | the JDK and the project's jars | `--classpath` | 23.1% → 0% |
 | Go | the standard library | bundled stubs, `types/` | 18.4% → 14.0% |
 | Go | the dependency closure | `--types` with generated stubs | 14.0% → 9.7% |
+| Go | which package a name came from | `ImportScopeResolution` | 9.7% → 9.0% |
 
-What is left is where no declaration exists to supply: C's macros, which have no declaration because
-the preprocessor never ran, and Go's `<unknown>.<jwt>` import aliases, which the frontend does not
-resolve to a package at all.
+Not one of those was a cleverer inference. The one place inference was the obvious answer — a
+monotone type propagation over the graph, which would have been sound and is the textbook move — was
+measured before it was written, and of the 1801 untyped Go calls **zero** had a receiver the
+project's own declarations could type. It would have been correct and worth nothing.
+
+What is left is where no declaration exists to supply: calls through a value whose type is decided
+at run time, and the handful of frontend artefacts that remain (`map|chan.Add`, a call with an empty
+name).

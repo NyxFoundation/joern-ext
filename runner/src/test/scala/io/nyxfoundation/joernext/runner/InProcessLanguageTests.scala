@@ -59,6 +59,39 @@ class InProcessLanguageTests extends AnyWordSpec with Matchers {
         cpg.call.nameExact("system").where(_.tag.nameExact("SINK")).size shouldBe 1
       }
     }
+
+    // c2cpg does not preprocess, so a macro is a call to a body-less stub and it is easy to assume the data stops
+    // there. It does not: the expansion is in the AST under the call, and that is what gets analysed. Both the code
+    // a macro hides and the sink a macro hides stay visible, and this pins that.
+    "see through a function-like macro, both at the sink and on the way to it" in {
+      build(
+        "NEWC",
+        Map("main.c" -> """#include <stdio.h>
+            |#include <stdlib.h>
+            |#include <string.h>
+            |#define COPY(dst, src) strcpy((dst), (src))
+            |#define RUN(cmd) system(cmd)
+            |void through(void) {
+            |    char buf[256];
+            |    char cmd[512];
+            |    fgets(buf, sizeof(buf), stdin);
+            |    COPY(cmd, buf);
+            |    system(cmd);
+            |}
+            |void hidden_sink(void) {
+            |    char buf[256];
+            |    fgets(buf, sizeof(buf), stdin);
+            |    RUN(buf);
+            |}
+            |""".stripMargin)
+      ) { cpg =>
+        // the macro itself is a stub with no body, which is what makes the rest worth asserting
+        cpg.method.fullName(".*:COPY:.*").forall(_.isExternal) shouldBe true
+        // the expansion is a real call, tagged like any other
+        cpg.call.nameExact("strcpy").where(_.tag.nameExact("SINK")).size shouldBe 1
+        cpg.call.nameExact("system").where(_.tag.nameExact("SINK")).size shouldBe 2
+      }
+    }
   }
 
   // A guard like `if (s.length() > 0) v = s;` lost the taint entirely, because `length` was declared as a
@@ -251,6 +284,55 @@ class InProcessLanguageTests extends AnyWordSpec with Matchers {
         // `error` is a builtin, declared in no package and so in no stub table. Nothing fits, and the resolver
         // leaves the call as the frontend left it rather than picking the other half.
         cpg.call.nameExact("Error").tag.nameExact(TypeStubResolution.Tag).size shouldBe 0
+      }
+    }
+
+    "put a dot-imported call back in the package it came from" in {
+      build(
+        "GOLANG",
+        Map(
+          "go.mod"           -> "module example.com/demo\n\ngo 1.21\n",
+          "helper/helper.go" -> """package helper
+            |
+            |func Shout(s string) string { return s + "!" }
+            |""".stripMargin,
+          "main.go" -> """package main
+            |
+            |import (
+            |	. "example.com/demo/helper"
+            |	"os/exec"
+            |)
+            |
+            |func run(x string) {
+            |	exec.Command("sh", "-c", Shout(x)).Run()
+            |}
+            |""".stripMargin
+        )
+      ) { cpg =>
+        // A dot-import puts the imported package's names into this file's scope, so `Shout` is a call into
+        // helper. gosrc2cpg attributes it to `main`, where no such function exists and no body can be reached.
+        cpg.call.nameExact("Shout").methodFullName.l shouldBe List("example.com/demo/helper.Shout")
+        cpg.call.nameExact("Shout").callee(NoResolve).filterNot(_.isExternal).size shouldBe 1
+      }
+    }
+
+    "name a promoted method after the type that declares it" in {
+      build(
+        "GOLANG",
+        Map(
+          "go.mod"       -> "module example.com/demo\n\ngo 1.21\n",
+          "demo_test.go" -> """package demo
+            |
+            |import "testing"
+            |
+            |func TestThing(t *testing.T) {
+            |	t.Fatal("no")
+            |}
+            |""".stripMargin
+        )
+      ) { cpg =>
+        // `Fatal` is in *testing.T's method set through the embedded `common`, which is where the body is.
+        cpg.call.nameExact("Fatal").methodFullName.l shouldBe List("testing.common.Fatal")
       }
     }
   }

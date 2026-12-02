@@ -26,14 +26,21 @@ time.Now	time.Time
 os.CreateTemp	*os.File,error
 net/http.Request.URL	*net/url.URL
 net/url.URL.Query	net/url.Values
-testing.T.Fatal
+testing.T.Fatal		testing.common
 ```
 
-The name is spelled the way the frontend spells it, so a lookup is a string match. What follows the
-tab is what the name yields: a function or method yields its results, a field or package-level
-variable yields its own type, and nothing after the tab means it yields nothing. A name with no
-results is still worth a line — the resolver asks "does this type have a member of this name?", and
-a void method answers that as well as any other.
+The name is spelled the way the frontend spells it, so a lookup is a string match. The second field
+is what the name yields: a function or method yields its results, a field or package-level variable
+yields its own type, and an empty field means it yields nothing. A name with no results is still
+worth a line — the resolver asks "does this type have a member of this name?", and a void method
+answers that as well as any other.
+
+The third field, usually empty, is **where the body actually is**. A type's method set can be larger
+than what it declares: Go promotes the methods of an embedded field, so `Fatal` is in `*testing.T`'s
+method set but written on the unexported `testing.common`. A frontend that names the call after the
+receiver's own type names a method no type has, leaves it as a body-less stub, and reports it as
+resolved — and anything flowing through a promoted method becomes invisible. This field is what lets
+the call be pointed at the code instead.
 
 ## Generating them
 
@@ -53,7 +60,22 @@ unexported `testing.common`.
 
 ## How they are used
 
-See `TypeStubResolution` in `overlays/`. The short version: the table is never used to guess. A call
-is resolved only when exactly one of the receiver's candidate types has a member of that name, which
-is also what disambiguates a multi-value return — `file, err := os.CreateTemp(...)` gives both names
-the same unknown type, and `file.Name()` resolves because `error` has no `Name`.
+Three passes in `overlays/` read the table, and none of them guesses:
+
+- **`TypeStubResolution`** types a receiver the frontend could not. A call is resolved only when
+  exactly one of the receiver's candidate types has a member of that name, which is also what
+  disambiguates a multi-value return — `file, err := os.CreateTemp(...)` gives both names the same
+  unknown type, and `file.Name()` resolves because `error` has no `Name`.
+- **`ImportScopeResolution`** decides which package a bare name came from, against the imports of the
+  file it is in. That covers a dot-import, and an import whose local name the frontend guessed from
+  the path rather than from the package clause.
+- **`MethodSetResolution`** moves a call from the type that has a method to the type that declares
+  it, using the third field.
+
+Each of them only fills in what the frontend left open, and each tags what it changed
+(`CALL_RESOLVED_BY_TYPE_STUB`, `CALL_RESOLVED_BY_IMPORT_SCOPE`, `CALL_RESOLVED_BY_METHOD_SET`), so a
+query can tell them from a frontend resolution and `bench/callgraph` can score them.
+
+What that discipline is worth is measurable. The dot-import rule, written first without it, fired on
+any call the project did not declare — which is every correctly resolved library call — and moved
+testify's `assert.Equal` onto `gomega.Equal`. The benchmark's `conflict` count caught it.

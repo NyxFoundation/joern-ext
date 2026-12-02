@@ -28,7 +28,12 @@ import io.shiftleft.semanticcpg.layers.LayerCreator
 import io.joern.x2cpg.layers.*
 import io.joern.x2cpg.report.{ReportMode, RunStatus, ScanReport}
 import io.joern.joernext.{CallLinking, FrameworkModels}
-import io.nyxfoundation.joernext.overlays.{TypeStubResolutionPass, TypeStubs}
+import io.nyxfoundation.joernext.overlays.{
+  ImportScopeResolutionPass,
+  MethodSetResolutionPass,
+  TypeStubResolutionPass,
+  TypeStubs
+}
 import io.shiftleft.codepropertygraph.generated.Cpg
 import io.shiftleft.semanticcpg.layers.LayerCreatorContext
 import io.shiftleft.semanticcpg.utils.ExternalCommand
@@ -391,7 +396,11 @@ object Pipeline {
       }
       if (stubs.nonEmpty) {
         log(s"resolving calls through ${stubs.size} $language declarations")
+        // the import scope first: it fixes the head of a chain, which is what the type stubs then follow
+        new ImportScopeResolutionPass(cpg, stubs).createAndApply()
         new TypeStubResolutionPass(cpg, stubs).createAndApply()
+        // last: it moves calls the two above may have just resolved onto the type that holds the body
+        new MethodSetResolutionPass(cpg, stubs).createAndApply()
       }
     }
     if (config.nameLinking.getOrElse(!ResolvedByDeclaration.contains(language))) {

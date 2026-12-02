@@ -93,7 +93,19 @@ func main() {
 						if !ok {
 							continue
 						}
-						lines[fmt.Sprintf("%s.%s.%s\t%s", p.PkgPath, o.Name(), m.Name(), results(sig))] = true
+						// A method reached through an embedded field is in this type's method set but declared on
+						// another type, and that other type is where the body is. Record it, so a call can be
+						// pointed at code rather than at a name.
+						declaredBy := ""
+						if recv := m.Type().(*types.Signature).Recv(); recv != nil {
+							if owner := typeName(recv.Type()); owner != "" {
+								owner = strings.TrimPrefix(owner, "*")
+								if owner != p.PkgPath+"."+o.Name() {
+									declaredBy = owner
+								}
+							}
+						}
+						lines[fmt.Sprintf("%s.%s.%s\t%s\t%s", p.PkgPath, o.Name(), m.Name(), results(sig), declaredBy)] = true
 					}
 				}
 			}

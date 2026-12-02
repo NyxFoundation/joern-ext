@@ -333,12 +333,16 @@ declarations could have typed**. Inference cannot close that gap; the informatio
 graph.
 
 [`types/`](types/README.md) carries generated declarations for the Go standard library — 17431 of
-them, read out of the toolchain, not written by hand — and the resolver unifies a receiver's
-candidate types against them. It never guesses: a call is resolved only when exactly one candidate
-has a member of that name, which is also what tells apart the halves of `file, err :=
-os.CreateTemp(...)`. `--types` adds stubs you generate for your own dependencies, the way
-`--classpath` adds jars. Together they halved the untyped calls and moved no call onto a definition
-the compiler disagrees with.
+them, read out of the toolchain, not written by hand — and three passes resolve against them without
+guessing: a receiver is typed only when exactly one candidate has a member of that name (which is
+also what tells apart the halves of `file, err := os.CreateTemp(...)`), a bare name is attributed to
+a package only from the imports of the file it is in, and a call is moved from the type that *has* a
+method to the type that *declares* it, which is where the body is. `--types` adds stubs you generate
+for your own dependencies, the way `--classpath` adds jars.
+
+Measured against the compiler's own call graph on oauth2-proxy: exactly-correct edges 66.7% → 78.1%,
+calls resolved to a definition the compiler disagrees with 5.0% → 0.5%, and calls reaching a real
+body 2956 → 3105.
 
 ### Solidity frontend
 
