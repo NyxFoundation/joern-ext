@@ -94,6 +94,19 @@ the receiver's type is not a resolution to respect, and re-pointing it took Type
 from 7.1% to 1.0%. Finding it also turned up that the lookup had never worked for JavaScript at all
 — the method table was keyed on `AST_PARENT_FULL_NAME`, which that frontend leaves empty.
 
+### Name resolution against the type namespace
+
+**What.** `ZodOptional.create(..)` — the receiver is not a value *of* a type, it *is* the type, and a
+frontend gives such an identifier no type because there is none to give. Every project type of that
+name becomes a candidate receiver, narrowed by which of them declares the method being called.
+
+**Prior art.** Dragon Book ch. 2.7 again: a name is looked up in the namespace its use implies, and
+a call's receiver position admits both values and types in every language that has static methods.
+
+**Measured.** TypeScript on zod: 29 calls that read `<unknownFullName>`. The narrowing matters —
+zod declares both a class `ZodOptional` and an enum member of the same name, and only one of them
+has a `create`.
+
 ### Overload resolution by argument type — `SolidityScope.lookupCallable`
 
 **What.** Keep the candidates of the right arity, discard those an argument type rules out, prefer
@@ -190,6 +203,23 @@ default for the same languages; `--type-recovery` forces it.
   analysis via graph reachability**, POPL 1995
   ([doi:10.1145/199448.199462](https://doi.org/10.1145/199448.199462)). Joern's data-flow engine is
   its own; this project supplies it with semantics and a better graph rather than replacing it.
+
+## Does any of it reach the findings?
+
+The graph is measured because findings are computed from it, which is only an argument until the
+findings move. They did. After the call-graph work, re-running the recall corpus
+([`bench/recall/`](../bench/recall/README.md)) on the six repositories it can finish took **12 of 20
+advisories to 16 of 20**, with no change to the models, the semantics or the queries:
+
+- **zulip** 5 → 7. The fix was the method table being keyed on `AST_PARENT_FULL_NAME`, which
+  `pysrc2cpg` leaves empty — so a receiver's type had never decided a call in Python either. It was
+  found while chasing a *TypeScript* misresolution.
+- **Ghost** 0 → 2, one of them a case that had been timing out.
+
+Solidity's SmartBugs recall is unchanged at 0.73 across the same period, and the OWASP Benchmark
+numbers for Java were measured before and after the defaults changed. "Nothing moved" is the
+expected result for a graph fix in a language whose graph was already right, and it is worth
+recording as much as the movement.
 
 ## How the measuring is done
 
