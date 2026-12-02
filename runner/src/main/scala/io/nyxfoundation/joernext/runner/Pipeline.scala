@@ -291,12 +291,29 @@ object Pipeline {
       .toSet
   }
 
+  /** The directories to search for jars: a directory as given, and the directory a named jar sits in.
+    *
+    * `kotlin2cpg` treats every classpath entry as a directory to walk and contributes nothing for an entry that names a
+    * file, so handing it the expanded jar list finds no jars at all and changes nothing -- silently, since the frontend
+    * has no way to say the classpath it was given was useless.
+    */
+  private def classpathRoots(entries: Seq[String]): Set[String] =
+    entries
+      .flatMap(_.split(java.io.File.pathSeparatorChar).toSeq)
+      .map(_.trim)
+      .filter(_.nonEmpty)
+      .map(Paths.get(_))
+      .map(path => if (Files.isDirectory(path)) path else path.getParent)
+      .filter(path => path != null && Files.isDirectory(path))
+      .map(_.toAbsolutePath.toString)
+      .toSet
+
   /** Hand the jars to whichever JVM frontend can use them for type resolution. Done on the config object rather than as
     * a frontend argument, so that `--classpath` does not force the run out of this JVM and into a Joern distribution.
     */
-  private def withClasspath(config: X2CpgConfig[?], jars: Set[String]): X2CpgConfig[?] = config match {
-    case c: JavaConfig                 => c.withInferenceJarPaths(jars)
-    case c: io.joern.kotlin2cpg.Config => c.withClasspath(jars)
+  private def withClasspath(config: X2CpgConfig[?], entries: Seq[String]): X2CpgConfig[?] = config match {
+    case c: JavaConfig                 => c.withInferenceJarPaths(classpathJars(entries))
+    case c: io.joern.kotlin2cpg.Config => c.withClasspath(classpathRoots(entries))
     case other                         => other
   }
 
@@ -313,9 +330,9 @@ object Pipeline {
       .withOutputPath(cpgPath.toString)
       .withReportMode(ReportMode.Json(Some(outDir.resolve("report.json").toString)))
     config.excludeRegex.foreach(r => frontendConfig = frontendConfig.withIgnoredFilesRegex(r))
-    val jars = classpathJars(config.classpath)
-    if (jars.nonEmpty) {
-      val updated = withClasspath(frontendConfig, jars)
+    if (config.classpath.nonEmpty) {
+      val jars    = classpathJars(config.classpath)
+      val updated = withClasspath(frontendConfig, config.classpath)
       if (updated eq frontendConfig) log(s"--classpath has no effect for $language")
       else {
         log(s"resolving library types against ${jars.size} jars")

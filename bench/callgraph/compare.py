@@ -54,6 +54,8 @@ DESUGARED = (
     re.compile(r"bootstrap\$"),
     # try-with-resources expands to close() and addSuppressed()
     re.compile(r"\.addSuppressed:"),
+    # kotlinc writes a null check at the head of every public method
+    re.compile(r"^kotlin\.jvm\.internal\.Intrinsics\."),
 )
 
 # How a full name is put together differs by language, and guessing wrongly silently destroys the
@@ -249,6 +251,13 @@ def main() -> int:
         "pattern narrows what the result covers, so state them in the run, not here",
     )
     ap.add_argument(
+        "--file-class-suffix",
+        metavar="SUFFIX",
+        help="a compiler that puts top-level declarations into a per-file class adds one segment to the "
+        "owner, ending in this: Kotlin's `pkg.children` becomes `pkg.ASTNodeExtensionKt.children`. Both "
+        "name the same function",
+    )
+    ap.add_argument(
         "--universal-supertype",
         action="append",
         default=[],
@@ -291,6 +300,12 @@ def main() -> int:
         """One type declares what the other inherits: the same method, named at a different level."""
         if a == b or b in supertypes.get(a, ()) or a in supertypes.get(b, ()):
             return True
+        if args.file_class_suffix:
+            for outer, inner in ((a, b), (b, a)):
+                if inner.startswith(outer + "."):
+                    tail = inner[len(outer) + 1 :]
+                    if "." not in tail and tail.endswith(args.file_class_suffix):
+                        return True
         return bool(roots & {a, b})
 
     def implicit_super(edge: tuple[str, str]) -> bool:

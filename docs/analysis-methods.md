@@ -121,7 +121,11 @@ through the signature then names a method no node has.
 **What.** Point a JVM frontend at jars that already exist. Distinct from `--with-dependencies`,
 which runs the project's build tool.
 
-**Measured.** OWASP Benchmark: exactly-correct edges 48.6% → 96.5%, untyped 23.1% → 0%.
+**Measured.** OWASP Benchmark: exactly-correct edges 48.6% → 96.5%, untyped 23.1% → 0%. On Kotlin
+the same option was doing nothing while reporting that it was — `kotlin2cpg` walks a classpath entry
+as a directory and ignores one that names a file — and passing directories instead took unresolved
+calls from 4845 of 7288 to 4, and type recovery from 0.63 to 0.99. A frontend has no way to say the
+classpath it was handed was useless, so only the measurement could find that.
 
 ## Tried, measured, rejected
 

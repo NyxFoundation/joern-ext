@@ -331,6 +331,57 @@ this one was wrong in both directions:
   signature by their last segment. The frontend's name is still the less precise of the two; making
   it canonical needs the inheritance chain across files, which the per-file scope does not have.
 
+## Kotlin
+
+Kotlin compiles to the JVM, so the oracle is the same one Java uses: compile, read the classes back
+as a CPG, compare.
+
+```sh
+./gradlew compileKotlin
+joern-ext run -i build/classes/kotlin/main --language JAVA --no-dataflow -o bc
+joern-ext run -i . --language KOTLIN --no-dataflow --classpath ~/.gradle/caches -o src
+
+joern --script bench/callgraph/extract.sc --param path=bc/cpg.bin  --param out=cg-bc.tsv
+joern --script bench/callgraph/extract.sc --param path=src/cpg.bin --param out=cg-src.tsv
+bench/callgraph/compare.py --heuristic cg-src.tsv --deterministic cg-bc.tsv \
+  --universal-supertype java.lang.Object --file-class-suffix Kt \
+  --only-caller '^com\.example\.' --ignore '<lambda>' --ignore '\$\d' \
+  --classify 'kotlin-inline=^kotlin\.(let|also|run|apply|with|use|takeIf|takeUnless|require|check|repeat|lazy|to|collections\.|text\.|sequences\.|ranges\.|io\.)'
+```
+
+**`--classpath` was doing nothing here, and saying it was.** `kotlin2cpg` treats every classpath
+entry as a directory to walk and contributes nothing for an entry that names a file, so the expanded
+jar list this tool passed found no jars at all — while the log line said it was resolving against
+220 of them. ktlint 1.5.0, before and after passing directories instead:
+
+| | unresolved calls | calls reaching a body | type recovery |
+|---|---|---|---|
+| as it was | 4845 of 7288 | 0.179 | 0.626 |
+| **fixed** | **4** | **0.438** | **0.991** |
+
+Against the bytecode, with the lowering rules above:
+
+| exact | method | conflict | extra | inline | agreement |
+|---|---|---|---|---|---|
+| 26.9% | 10.4% | 3.8% | 18.1% | 40.8% | 0.630 |
+
+Kotlin needs more normalisation than any other language here, because `kotlinc` lowers more than
+`javac` does, and the rules above are not yet all of it:
+
+- **An `inline` function leaves no call.** `let`, `also`, `map`, `require` and the rest of the
+  stdlib's operators are spliced into the call site, and so are a project's own inline functions —
+  which is most of the remaining `extra`.
+- **A top-level declaration lives in a per-file class.** `pkg.children` in the source is
+  `pkg.ASTNodeExtensionKt.children` in the bytecode; `--file-class-suffix Kt` is that rule, and it
+  alone moves 400 edges out of `conflict`.
+- **A lambda becomes a class.** `<lambda>7` against `Rule$visit$1`, with no mapping between them.
+- **Every public method gets a null check.** `Intrinsics.checkNotNullParameter`, dropped as
+  desugaring.
+
+`coverage` is therefore not yet a meaningful number for Kotlin: the compiler's graph is roughly
+three times the size of the source's, and most of the difference is lowering rather than anything
+the frontend missed. `conflict` is the number to read, and it is 3.8%.
+
 ## Where each language stands
 
 | language | deterministic side | exact | conflict | untyped | agreement | coverage |
@@ -342,6 +393,7 @@ this one was wrong in both directions:
 | Go, stubs + scope + method sets | `x/tools` static | 78.1% | 0.5% | 9.0% | 0.858 | 0.883 |
 | Go, as first measured | `x/tools` static | 66.7% | 5.0% | 18.4% | 0.818 | 0.756 |
 | Solidity | `solc` AST | 55.6% | 0.6% | 0.3% | 0.956 | 0.961 |
+| Kotlin, `--classpath` | `kotlinc` bytecode | 26.9% | 3.8% | 0% | 0.630 | see above |
 | Solidity, as first measured | `solc` AST | 46.7% | 9.3% | 0.5% | 0.806 | 0.853 |
 
 Read down the `conflict` column: **no language now resolves a call to the wrong definition at any
