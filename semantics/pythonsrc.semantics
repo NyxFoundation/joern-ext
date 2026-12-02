@@ -11,11 +11,11 @@
 ".*markupsafe.*\.escape$"
 ".*urllib.*\.quote(_plus)?$"
 ".*shlex\.py:<module>\.quote$"
-".*__builtin\.(int|float|bool|len|hash|id|isinstance|issubclass)$"
+".*__builtin\.(int|float|bool|len|hash|id|isinstance|issubclass)$" 1->-1
 ".*hashlib\.py:<module>\.(md5|sha1|sha256|sha512|new)$"
 ".*secrets\.py:<module>\..*$"
 ".*uuid\.py:<module>\.(uuid1|uuid4|UUID)$"
-".*re\.py:<module>\.(match|fullmatch|escape)$"
+".*re\.py:<module>\.(match|fullmatch|escape)$" 1->-1 2->-1
 ".*os\.py:<module>\.<member>\(path\)\.(basename|abspath|realpath|normpath|isfile|isdir|exists)$"
 ".*werkzeug.*\.secure_filename$"
 ".*django.*utils/html\.py:<module>\.(escape|escapejs|strip_tags|conditional_escape)$"

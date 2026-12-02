@@ -15,8 +15,14 @@
 "^java\.net\.URLEncoder\.encode:.*$"
 "^java\.lang\.(Integer|Long|Short|Byte|Double|Float|Boolean)\.(parseInt|parseLong|parseShort|parseByte|parseDouble|parseFloat|parseBoolean|valueOf):.*$"
 "^java\.util\.UUID\.fromString:.*$"
-"^java\.lang\.String\.(matches|isEmpty|isBlank|length|hashCode|equals|equalsIgnoreCase|compareTo|startsWith|endsWith|contains|indexOf|lastIndexOf):.*$"
-"^java\.util\.Objects\.(hash|hashCode|equals|isNull|nonNull):.*$"
+# A predicate is not a sanitizer. `s.length()` returns an int and sanitizes nothing, but an entry with no
+# mappings tells the reaching-def pass that the receiver is unused, and it then drops the edges into it --
+# severing every later use of that variable. A guard like `if (s.length() > 0) v = s;` therefore lost the
+# taint in `v` entirely. Measured: six of six control-flow shapes failed with these declared and all six
+# pass without them. They are mapped receiver-to-return instead, which is true (the result does depend on
+# the receiver) and leaves the variable's own flow intact.
+"^java\.lang\.String\.(matches|isEmpty|isBlank|length|hashCode|equals|equalsIgnoreCase|compareTo|startsWith|endsWith|contains|indexOf|lastIndexOf):.*$" 0->-1
+"^java\.util\.Objects\.(hash|hashCode|equals|isNull|nonNull):.*$" 1->-1 2->-1
 "^java\.security\.MessageDigest\.digest:.*$"
 "^org\.springframework\.security\.crypto\..*\.encode:.*$"
 

@@ -60,6 +60,54 @@ class InProcessLanguageTests extends AnyWordSpec with Matchers {
     }
   }
 
+  // A guard like `if (s.length() > 0) v = s;` lost the taint entirely, because `length` was declared as a
+  // sanitizer and an entry with no mappings tells the reaching-def pass the receiver is unused. It then drops
+  // the edges into it, severing every later use of that variable. Six control-flow shapes, all six broken by
+  // one wrong declaration, so all six are pinned here.
+  "taint through ordinary control flow" should {
+    val shapes = Map(
+      "a_direct"    -> "sink(p);",
+      "b_ifElse"    -> "String v; if (p.length() > 2) { v = p; } else { v = \"safe\"; } sink(v);",
+      "c_whileFlag" -> "String v = \"\"; boolean f = true; while (f) { v = p; f = false; } sink(v);",
+      "d_nestedIf"  -> "String v = \"\"; if (p != null) { if (p.length() > 0) { v = p; } } sink(v);",
+      "e_switch"    -> "String v = \"\"; switch (p.length()) { case 1: v = p; break; default: v = \"safe\"; } sink(v);",
+      "f_guarded"   -> "String v = \"x\"; if (p.length() > 0) v = p; sink(v);"
+    )
+    val body = shapes
+      .map { case (name, stmt) =>
+        s"""    public void $name(javax.servlet.http.HttpServletRequest r) throws Exception {
+         |        String p = r.getParameter("x");
+         |        $stmt
+         |    }""".stripMargin
+      }
+      .mkString("\n")
+
+    "survive every shape" in {
+      build(
+        "JAVASRC",
+        Map("CF.java" -> s"""import javax.servlet.http.*;
+           |import java.sql.*;
+           |public class CF extends HttpServlet {
+           |    Connection conn = null;
+           |    void sink(String s) throws Exception { conn.createStatement().executeQuery("X" + s); }
+           |$body
+           |}
+           |""".stripMargin)
+      ) { cpg =>
+        given io.joern.dataflowengineoss.queryengine.EngineContext =
+          io.joern.dataflowengineoss.queryengine
+            .EngineContext(Pipeline.semanticsOf(Main.Config(command = "flows", language = "JAVASRC"), "JAVASRC"))
+        val report  = Flows.compute(cpg, "JAVASRC", Flows.Options())
+        val reached = report("results").arr.map(_("source")("method").str.takeWhile(_ != ':')).toSet
+        shapes.keys.foreach { name =>
+          withClue(s"$name did not reach the sink; reached: $reached ") {
+            reached.exists(_.endsWith(name)) shouldBe true
+          }
+        }
+      }
+    }
+  }
+
   "Swift, with no Joern distribution" should {
     "recognise both a Vapor route and an app deep link, and the sinks they reach" in {
       build(
