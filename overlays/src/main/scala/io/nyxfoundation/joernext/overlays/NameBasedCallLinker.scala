@@ -209,6 +209,34 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
     def byReceiverType(call: Call): List[Method] =
       receiverTypes(call).flatMap(methodsOf(_).getOrElse(call.name, Nil)).distinct
 
+    // Several methods of a type can share a name, and the declared types of the arguments are what tell them
+    // apart. A library written over a generic container -- `EnumerableSet.add(AddressSet, address)` beside
+    // `add(Bytes32Set, bytes32)` -- overloads on nothing else, and taking the first candidate is a coin toss the
+    // graph then reports as a resolution. Only a single best match is used; anything less decisive leaves the
+    // order to decide, as it did before.
+    def sameType(declared: String, actual: String): Boolean =
+      declared == actual || declared.endsWith(s".$actual") || actual.endsWith(s".$declared")
+
+    def bestByArgumentTypes(call: Call, candidates: List[Method]): Option[Method] = {
+      val argTypes = call.argument
+        .filter(_.argumentIndex > 0)
+        .l
+        .sortBy(_.argumentIndex)
+        .map(argument => Option(argument.property(Properties.TypeFullName)).getOrElse(""))
+      def known(t: String): Boolean             = t.nonEmpty && t != Defines.Any
+      def score(method: Method): (Boolean, Int) = {
+        val params = method.parameter.filter(_.index > 0).l.sortBy(_.index).map(_.typeFullName)
+        val pairs  = params.zip(argTypes).filter { case (_, actual) => known(actual) }
+        (
+          pairs.exists { case (declared, actual) => !sameType(declared, actual) },
+          pairs.count { case (declared, actual) => sameType(declared, actual) }
+        )
+      }
+      val applicable = candidates.map(method => method -> score(method)).filterNot(_._2._1)
+      val best       = applicable.map(_._2._2).maxOption.getOrElse(0)
+      Option.when(best > 0)(applicable.filter(_._2._2 == best).map(_._1)).collect { case only :: Nil => only }
+    }
+
     def link(call: Call, method: Method, tagName: String): Unit = {
       diffGraph.setNodeProperty(call, PropertyNames.MethodFullName, method.fullName)
       call.outE(EdgeTypes.CALL).foreach(edge => diffGraph.removeEdge(edge))
@@ -224,7 +252,9 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
       val named      = declaringType(call)
       val byDeclared = named.toList.flatMap(methodsOf(_).getOrElse(call.name, Nil))
       (if (named.isDefined) byDeclared else byReceiverType(call)).filter(compatible(call, _)) match {
-        case method :: _ => link(call, method, ReceiverTag) // closest declaration first
+        case candidates @ (method :: _) =>
+          // the argument types decide when they can; otherwise the closest declaration in the chain, as before
+          link(call, bestByArgumentTypes(call, candidates).getOrElse(method), ReceiverTag)
         case Nil if named.isDefined                  => // the frontend's type stands; do not guess past it
         case Nil if GenericNames.contains(call.name) => // generic names are only linked through the receiver type
         case Nil                                     =>

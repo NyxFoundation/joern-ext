@@ -63,6 +63,21 @@ SIGNATURE_SEPARATOR = ":"
 PATH_SEPARATOR = "."
 
 
+def unqualify_types(full_name: str) -> str:
+    """`Governor._encodeStateBitmap:bytes32(IGovernor.ProposalState)` -> `...:bytes32(ProposalState)`.
+
+    Only inside the signature: the owner and the method keep their own qualification, which is what
+    identifies them.
+    """
+    head, separator, signature = full_name.partition("(")
+    if not separator:
+        return full_name
+    simplify = lambda part: part.rpartition(".")[2] or part
+    return head.rpartition(":")[0] + ":" + simplify(head.rpartition(":")[2]) + "(" + ",".join(
+        simplify(p) for p in signature.rstrip(")").split(",")
+    ) + ")"
+
+
 def erase_generics(name: str) -> str:
     """Remove `<...>` groups that are argument lists, keeping a leading `<T as Trait>` path."""
     out, i, depth, start = [], 0, 0, -1
@@ -200,6 +215,14 @@ def main() -> int:
         "not calls at all in compiled code. Repeatable",
     )
     ap.add_argument(
+        "--ignore-type-qualifiers",
+        action="store_true",
+        help="compare the type names inside a signature by their last segment. A type declared in a base "
+        "contract or an outer class is written unqualified where it is used and canonically by the "
+        "compiler -- `ProposalState` against `IGovernor.ProposalState` -- and both name the same type. "
+        "Narrow: it also makes `A.Foo` and `B.Foo` look alike, so state it per run",
+    )
+    ap.add_argument(
         "--erase-generics",
         action="store_true",
         help="drop generic argument lists from both sides. Monomorphisation is a compilation step "
@@ -241,6 +264,9 @@ def main() -> int:
     SIGNATURE_SEPARATOR, PATH_SEPARATOR = args.signature_separator, args.path_separator
 
     heur, det = load(args.heuristic), load(args.deterministic)
+    if args.ignore_type_qualifiers:
+        heur = [(unqualify_types(a), unqualify_types(b)) for a, b in heur]
+        det = [(unqualify_types(a), unqualify_types(b)) for a, b in det]
     if args.erase_generics:
         heur = [(erase_generics(a), erase_generics(b)) for a, b in heur]
         det = [(erase_generics(a), erase_generics(b)) for a, b in det]

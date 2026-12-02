@@ -99,7 +99,11 @@ the one the known argument types match best, and fall back to the first when not
 
 **Measured.** OpenZeppelin's `EnumerableMap` overloads `set` on nothing but its first parameter, and
 the overload for one container calls the overload for another. Choosing by arity took the function
-doing the calling — a recursion the program does not have, and the real edge lost.
+doing the calling — a recursion the program does not have, and the real edge lost. Conflicts with
+`solc` fell 335 → 20 once the same choice was made everywhere it is made: in the frontend's scope
+lookup, in `InheritedCallResolutionPass` for a `using L for T` call into another file, and in
+`NameBasedCallLinker` for whatever is left. Each falls back to its previous order when the argument
+types do not decide, so nothing that resolved before stopped resolving.
 
 ### Two-pass symbol-table construction — `solidity2cpg`
 

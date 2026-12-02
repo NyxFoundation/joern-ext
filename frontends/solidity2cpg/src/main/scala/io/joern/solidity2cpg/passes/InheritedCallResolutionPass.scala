@@ -2,7 +2,7 @@ package io.joern.solidity2cpg.passes
 
 import io.joern.solidity2cpg.SolidityDefines
 import io.joern.x2cpg.Defines
-import io.shiftleft.codepropertygraph.generated.{Cpg, NodeTypes, PropertyNames}
+import io.shiftleft.codepropertygraph.generated.{Cpg, NodeTypes, Properties, PropertyNames}
 import io.shiftleft.codepropertygraph.generated.nodes.{AstNode, Call, Method, TypeDecl}
 import io.shiftleft.passes.CpgPass
 import io.shiftleft.semanticcpg.language.*
@@ -49,6 +49,37 @@ class InheritedCallResolutionPass(cpg: Cpg) extends CpgPass(cpg) {
         .toList
     }
 
+    /** The candidate the argument types pick out, when they pick out exactly one.
+      *
+      * Solidity overloads on parameter types, and a library written over a generic container overloads on nothing else:
+      * `EnumerableSet.add(AddressSet, address)` sits beside `add(Bytes32Set, bytes32)` and the call that reaches them
+      * through `using EnumerableSet for AddressSet` has the same arity either way. Taking the first is a coin toss the
+      * graph then reports as a resolution.
+      */
+    def bestByArgumentTypes(call: Call, found: List[Method]): Option[Method] = {
+      val argTypes = call.argument
+        .filter(_.argumentIndex > 0)
+        .l
+        .sortBy(_.argumentIndex)
+        .map(argument => Option(argument.property(Properties.TypeFullName)).getOrElse(""))
+      def known(t: String): Boolean = t.nonEmpty && t != Defines.Any
+      // a nested type is `Bytes32Set` where it is declared and `EnumerableSet.Bytes32Set` from outside
+      def sameType(declared: String, actual: String): Boolean =
+        declared == actual || declared.endsWith(s".$actual") || actual.endsWith(s".$declared")
+      def score(method: Method): (Boolean, Int) = {
+        val pairs = method.parameter.l.sortBy(_.index).map(_.typeFullName).zip(argTypes).filter { case (_, actual) =>
+          known(actual)
+        }
+        (
+          pairs.exists { case (declared, actual) => !sameType(declared, actual) },
+          pairs.count { case (declared, actual) => sameType(declared, actual) }
+        )
+      }
+      val applicable = found.map(method => method -> score(method)).filterNot(_._2._1)
+      val best       = applicable.map(_._2._2).maxOption.getOrElse(0)
+      Option.when(best > 0)(applicable.filter(_._2._2 == best).map(_._1)).collect { case only :: Nil => only }
+    }
+
     def resolveTo(call: Call, method: Method): Unit = {
       diffGraph.setNodeProperty(call, PropertyNames.MethodFullName, method.fullName)
       diffGraph.setNodeProperty(call, PropertyNames.Signature, method.signature)
@@ -75,10 +106,11 @@ class InheritedCallResolutionPass(cpg: Cpg) extends CpgPass(cpg) {
             else fileLevelMethods.getOrElse(name, Nil).filter(_.parameter.size == argCount)
         }
         found match {
-          case method :: Nil => resolveTo(call, method)
-          case method :: _   =>
-            // Several overloads with the same arity: prefer the one declared closest in the inheritance chain.
-            resolveTo(call, method)
+          case method :: Nil              => resolveTo(call, method)
+          case candidates @ (method :: _) =>
+            // Several overloads with the same arity: the argument types decide when they can, otherwise the one
+            // declared closest in the inheritance chain.
+            resolveTo(call, bestByArgumentTypes(call, candidates).getOrElse(method))
           case Nil => // stays unresolved
         }
       }

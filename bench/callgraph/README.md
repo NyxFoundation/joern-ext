@@ -265,7 +265,7 @@ bench/callgraph/from-solc-ast.py ast.json > cg-sol.tsv
 joern-ext run -i contracts --language SOLIDITY --no-dataflow -o src
 joern --script bench/callgraph/extract.sc --param path=src/cpg.bin --param out=cg-src.tsv
 bench/callgraph/compare.py --heuristic cg-src.tsv --deterministic cg-sol.tsv \
-  --classify 'builtin=^<(builtin|yul)>\.'
+  --classify 'builtin=^<(builtin|yul)>\.' --ignore-type-qualifiers
 ```
 
 The converter rebuilds names in `solidity2cpg`'s own shape from the AST's `typeName` nodes, not from
@@ -282,10 +282,12 @@ is a fix rather than a finding:
 | as measured first | 46.7% | 335 | 0.853 | 0.941 |
 | overload resolution by argument type | 46.7% | 335 | 0.853 | 0.941 |
 | + types registered before signatures | 49.8% | 223 | 0.891 | 0.992 |
-| + struct fields typed | **51.8%** | **157** | **0.898** | **0.993** |
+| + struct fields typed | 51.8% | 157 | 0.898 | 0.993 |
+| + the same choice in the two later passes | 54.7% | 50 | 0.945 | 0.993 |
+| + type qualifiers normalised in the comparison | **55.6%** | **20** | **0.961** | **0.993** |
 
-Three defects, each the same shape: a name that should have been decided by a declaration was
-decided by position instead.
+Four defects, each the same shape: a name that should have been decided by a declaration was
+decided by position instead. The last row is the comparison's, not the tool's — see below.
 
 - **Overloads were chosen by argument count.** `EnumerableMap` overloads `set` on nothing but its
   first parameter, and the overload for one container calls the overload for another. Taking the
@@ -303,9 +305,31 @@ decided by position instead.
   choose by in exactly the case it was needed. The declared member types were in the graph already;
   they are now in the scope too.
 
-The first of those three shows nothing on its own line. It needed the other two before it could act
-— the types it compares were the ones spelled two ways and the ones missing — which is the argument
+- **The same choice was made twice more, later.** A `using L for T` call is emitted unresolved and
+  resolved afterwards — by `InheritedCallResolutionPass` for the library and by
+  `NameBasedCallLinker` for anything left. Both took the first candidate of the right arity, so
+  `_roleMembers[role].add(account)` landed on `EnumerableSet.add(Bytes32Set, bytes32)` with the
+  argument types sitting right there on the call, correct and unread. Both now choose by argument
+  type and fall back to their old order when the types do not decide.
+
+The first of those four shows nothing on its own line. It needed the next two before it could act —
+the types it compares were the ones spelled two ways and the ones missing — which is the argument
 for landing a benchmark before the fixes rather than after.
+
+### Two of the remaining differences were the benchmark's fault
+
+Worth recording, because a benchmark that is wrong in the tool's favour is the dangerous kind and
+this one was wrong in both directions:
+
+- The converter read a function-type parameter's results from the wrong AST key, so every signature
+  mentioning one said `function:void(...)` where the source said `function:bool(...)`. That is a
+  *caller* name, so it broke the match for every call inside those functions — 61 edges that were
+  never wrong.
+- A type declared in a base contract is written unqualified where it is used and canonically by
+  solc: `ProposalState` against `IGovernor.ProposalState`. Both name the same type, and the
+  frontend is consistent with itself, so `--ignore-type-qualifiers` compares the type names in a
+  signature by their last segment. The frontend's name is still the less precise of the two; making
+  it canonical needs the inheritance chain across files, which the per-file scope does not have.
 
 ## Where each language stands
 
@@ -317,7 +341,7 @@ for landing a benchmark before the fixes rather than after.
 | Rust, intra-crate | rustc IR | 50.0% | 0 | 0% | — | 0.993 |
 | Go, stubs + scope + method sets | `x/tools` static | 78.1% | 0.5% | 9.0% | 0.858 | 0.883 |
 | Go, as first measured | `x/tools` static | 66.7% | 5.0% | 18.4% | 0.818 | 0.756 |
-| Solidity | `solc` AST | 51.8% | 4.4% | 0.3% | 0.891 | 0.898 |
+| Solidity | `solc` AST | 55.6% | 0.6% | 0.3% | 0.956 | 0.961 |
 | Solidity, as first measured | `solc` AST | 46.7% | 9.3% | 0.5% | 0.806 | 0.853 |
 
 Read down the `conflict` column: **no language now resolves a call to the wrong definition at any

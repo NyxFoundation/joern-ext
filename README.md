@@ -733,7 +733,9 @@ Joern has no Solidity frontend. `solidity2cpg` builds one on `@solidity-parser/p
 no `solc` version matching, tolerant of syntax errors. Contracts, inheritance, modifiers lowered to
 calls, events and errors as stubs, `using for`, Yul, tuple destructuring, generated getters.
 Call resolution measures 0.94–1.00 on self-contained projects, and 0.99 once a project's
-libraries are checked out.
+libraries are checked out. Checked against `solc`'s own resolution on OpenZeppelin, the call graph
+agrees on 0.956 of its edges and contains 0.961 of the compiler's — see
+[`bench/callgraph/`](bench/callgraph/README.md).
 
 Details and the CPG mapping: [`docs/solidity2cpg.md`](docs/solidity2cpg.md).
 

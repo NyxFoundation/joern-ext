@@ -52,7 +52,7 @@ def type_name(node: dict | None) -> str:
         return f"{type_name(node.get('baseType'))}[{length.get('value', '') if length else ''}]"
     if kind == "FunctionTypeName":
         params = [type_name(p.get("typeName")) for p in node.get("parameterTypes", {}).get("parameters", [])]
-        returns = [type_name(p.get("typeName")) for p in node.get("returnTypeParameters", {}).get("parameters", [])]
+        returns = [type_name(p.get("typeName")) for p in node.get("returnParameterTypes", {}).get("parameters", [])]
         return f"function:{signature(params, returns)}"
     return "ANY"
 
