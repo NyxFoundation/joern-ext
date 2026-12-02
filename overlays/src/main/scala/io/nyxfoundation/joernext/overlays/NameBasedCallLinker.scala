@@ -120,13 +120,26 @@ object NameBasedCallLinker {
     * Benchmark, that was 619 calls moved off `HttpServletRequest.getSession` onto a project `HibernateUtil.getSession`.
     * A call that names its type may therefore only be linked within that type, never by name.
     */
-  def declaringType(call: Call): Option[String] = {
-    val qualified = call.methodFullName.takeWhile(_ != ':')
+  /** The owner in `<owner><separator><name>`, with any signature cut off first.
+    *
+    * The separator is the language's: `.` for the JVM and Go, `::` for Rust, `:` for JavaScript, whose names use it
+    * between every segment too. So the signature is found by its parentheses and the owner is whatever precedes the
+    * name, rather than by assuming one shape -- `types.ts::program:ZodDate:_addCheck` has no signature at all, and
+    * reading one off the first colon leaves `types.ts`.
+    */
+  def ownerOf(fullName: String, name: String): Option[String] = {
+    val qualified =
+      if (fullName.endsWith(")") && fullName.contains(':')) fullName.substring(0, fullName.lastIndexOf(':'))
+      else fullName
     Option
-      .when(qualified.nonEmpty && qualified != Defines.Any && TypeMarker.findFirstIn(qualified).isEmpty)(
-        qualified.stripSuffix(s".${call.name}")
+      .when(name.nonEmpty && qualified.endsWith(name))(
+        qualified.dropRight(name.length).reverse.dropWhile(c => c == '.' || c == ':').reverse
       )
-      .filter(t => t.nonEmpty && t != qualified && t != Defines.Any)
+      .filter(owner => owner.nonEmpty && owner != Defines.Any && TypeMarker.findFirstIn(owner).isEmpty)
+  }
+
+  def declaringType(call: Call): Option[String] = {
+    ownerOf(call.methodFullName, call.name)
   }
 
   /** Calls whose callee the frontend invented: a method named on a type the project declares, which that type does not
@@ -174,10 +187,21 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
     }
 
     // methods by declaring type (AST parent), with the inheritance chain by short name for the lookup
-    val methodsByType = internal.filter(_.astParentType == "TYPE_DECL").groupBy(_.astParentFullName)
-    val typeDecls     = cpg.typeDecl.filterNot(_.isExternal).l
-    val typeByFull    = typeDecls.map(t => t.fullName -> t).toMap
-    val typeByName    = typeDecls.groupBy(_.name)
+    // `jssrc2cpg` leaves AST_PARENT_FULL_NAME empty on every method, so a table keyed on it is empty for
+    // JavaScript and TypeScript and the receiver's type can never decide anything. The method's own full name
+    // names its owner just as well.
+    val methodsByType = internal
+      .flatMap { method =>
+        val owner =
+          if (method.astParentType == "TYPE_DECL" && !method.astParentFullName.startsWith("<"))
+            Some(method.astParentFullName)
+          else ownerOf(method.fullName, method.name)
+        owner.map(_ -> method)
+      }
+      .groupMap(_._1)(_._2)
+    val typeDecls  = cpg.typeDecl.filterNot(_.isExternal).l
+    val typeByFull = typeDecls.map(t => t.fullName -> t).toMap
+    val typeByName = typeDecls.groupBy(_.name)
     // The inheritance closure of a type does not change while the pass runs, and the same receiver types recur on
     // thousands of calls. Without this cache the closure is walked once per call site, which dominates the pass on a
     // CPG that contains a project's dependencies.
@@ -246,10 +270,22 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
       diffGraph.addEdge(call, tag, EdgeTypes.TAGGED_BY)
     }
 
-    cpg.call.filter(isUnresolved).filterNot(_.name.isEmpty).foreach { call =>
+    // A resolution that contradicts the frontend's own record of the receiver's type is not a resolution to
+    // respect. `jssrc2cpg` resolves `this._addCheck(..)` inside `ZodString` to `ZodDate._addCheck` -- by name,
+    // across the file, while `this` is typed `ZodString` on the very same call. The receiver's type declares the
+    // method; a name match on an unrelated type does not.
+    def contradictsReceiver(call: Call): Boolean =
+      declaringType(call).exists { chosen =>
+        receiverTypes(call).exists { receiver =>
+          receiver != chosen && !chain(receiver).contains(chosen) && methodsOf(receiver).contains(call.name)
+        }
+      }
+
+    cpg.call.filter(c => isUnresolved(c) || contradictsReceiver(c)).filterNot(_.name.isEmpty).foreach { call =>
       // A call that already names its declaring type is only looking for the right overload within it. The name index
       // is for calls with no type at all.
-      val named      = declaringType(call)
+      // when the chosen callee contradicts the receiver, the receiver is what to go by
+      val named      = if (contradictsReceiver(call)) None else declaringType(call)
       val byDeclared = named.toList.flatMap(methodsOf(_).getOrElse(call.name, Nil))
       (if (named.isDefined) byDeclared else byReceiverType(call)).filter(compatible(call, _)) match {
         case candidates @ (method :: _) =>

@@ -87,6 +87,13 @@ methods).
 `BitbucketProvider.Data`, a method no type has, left as a body-less stub while the real body sat
 unreached in the same graph. Conflicts 2.8% → 0.5%, calls reaching a real body 2956 → 3105.
 
+The same lookup, asked the other way round, catches a frontend that resolved by name against its own
+record of the receiver: `jssrc2cpg` sent `this._addCheck(..)` inside `ZodString` to
+`ZodDate._addCheck` while typing `this` as `ZodString` on the same call. A callee that contradicts
+the receiver's type is not a resolution to respect, and re-pointing it took TypeScript's conflicts
+from 7.1% to 1.0%. Finding it also turned up that the lookup had never worked for JavaScript at all
+— the method table was keyed on `AST_PARENT_FULL_NAME`, which that frontend leaves empty.
+
 ### Overload resolution by argument type — `SolidityScope.lookupCallable`
 
 **What.** Keep the candidates of the right arity, discard those an argument type rules out, prefer

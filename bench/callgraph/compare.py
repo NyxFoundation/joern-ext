@@ -127,8 +127,9 @@ MARKER = re.compile(rf"<({MARKERS})>?")
 def is_untyped(callee: str) -> bool:
     owner, name = split_method(callee)
     # An empty owner is not a failure: C and Go have free functions, and a bare name is their whole
-    # identity. Only a marker, or the frontend's own word for "any type", says a type was missing.
-    return not name or owner == "ANY" or bool(MARKER.search(owner))
+    # identity. Only a marker, or the frontend's own word for "any type", says a type was missing --
+    # and with no owner the marker is the whole name, as in jssrc2cpg's bare `<unknownFullName>`.
+    return not name or owner == "ANY" or bool(MARKER.search(owner or name))
 
 
 def call_key(full_name: str) -> str:

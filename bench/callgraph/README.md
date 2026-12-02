@@ -382,6 +382,45 @@ Kotlin needs more normalisation than any other language here, because `kotlinc` 
 three times the size of the source's, and most of the difference is lowering rather than anything
 the frontend missed. `conflict` is the number to read, and it is 3.8%.
 
+## TypeScript
+
+TypeScript's own checker is the oracle: for every call it is asked which declaration the callee
+resolves to, which is the same answer the compiler uses to type the program.
+
+```sh
+npm install typescript
+node bench/callgraph/from-tsc.cjs tsconfig.json src > cg-ts.tsv
+
+joern-ext run -i src --language JSSRC --no-dataflow -o out
+joern --script bench/callgraph/extract.sc --param path=out/cpg.bin --param out=cg-src.tsv
+bench/callgraph/compare.py --heuristic cg-src.tsv --deterministic cg-ts.tsv \
+  --path-separator ':' --signature-separator '' --ignore '<lambda>' \
+  --classify 'builtin=^(__ecma\.|Promise\.|JSON\.|Object\.|Math\.|console\.|require$|Symbol\.)'
+```
+
+`jssrc2cpg`'s names use `:` between every segment and carry no signature, so both separators have to
+be stated; leaving the JVM defaults truncates `types.ts::program:ZodArray:max` to `types.ts`.
+
+zod v3, 22 files:
+
+| | exact | conflict | extra | untyped | builtin | agreement |
+|---|---|---|---|---|---|---|
+| as measured first | 24.6% | 7.1% | 19.2% | 24.9% | 23.8% | 0.488 |
+| **the receiver's type consulted** | **32.2%** | **1.0%** | 19.1% | 24.2% | 23.6% | **0.616** |
+
+**A method call went to whichever class declared that name first.** `this._addCheck(..)` inside
+`ZodString` resolved to `ZodDate._addCheck`, with `this` typed `types.ts::program:ZodString` on the
+very same call — 37 of them. That is not a resolution to respect, so a callee that contradicts the
+frontend's own record of the receiver's type is now re-pointed at the receiver's method.
+
+It was not being consulted at all. `NameBasedCallLinker` indexed methods by `AST_PARENT_FULL_NAME`,
+which `jssrc2cpg` leaves empty on every method, so the table was empty for JavaScript and
+TypeScript and the receiver could never decide anything. The owner is now taken from the method's
+own full name when the AST parent is missing, which is a fix for every frontend that leaves it so.
+
+The 24% still untyped is where the gap is now, and it is `jssrc2cpg`'s: a call on a value whose
+type it did not infer.
+
 ## Where each language stands
 
 | language | deterministic side | exact | conflict | untyped | agreement | coverage |
@@ -394,6 +433,7 @@ the frontend missed. `conflict` is the number to read, and it is 3.8%.
 | Go, as first measured | `x/tools` static | 66.7% | 5.0% | 18.4% | 0.818 | 0.756 |
 | Solidity | `solc` AST | 55.6% | 0.6% | 0.3% | 0.956 | 0.961 |
 | Kotlin, `--classpath` | `kotlinc` bytecode | 26.9% | 3.8% | 0% | 0.630 | see above |
+| TypeScript | `tsc` checker | 32.2% | 1.0% | 24.2% | 0.616 | 0.407 |
 | Solidity, as first measured | `solc` AST | 46.7% | 9.3% | 0.5% | 0.806 | 0.853 |
 
 Read down the `conflict` column: **no language now resolves a call to the wrong definition at any

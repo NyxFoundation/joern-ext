@@ -352,6 +352,38 @@ class InProcessLanguageTests extends AnyWordSpec with Matchers {
         cpg.call.nameExact("exec").where(_.tag.nameExact("SINK")).size should be >= 1
       }
     }
+
+    // jssrc2cpg resolves a method call by name across the file and leaves AST_PARENT_FULL_NAME empty, so the
+    // receiver's type -- which it recorded correctly on the very same call -- decided nothing. On zod that put 37
+    // calls inside ZodString onto ZodDate's method.
+    "send a call to the method of the receiver's own class, not to another class of the same name" in {
+      build(
+        "JSSRC",
+        Map("shapes.js" -> """class Circle {
+            |  area() { return 1; }
+            |  describe() { return this.area(); }
+            |}
+            |class Square {
+            |  area() { return 2; }
+            |  describe() { return this.area(); }
+            |}
+            |module.exports = { Circle, Square };
+            |""".stripMargin)
+      ) { cpg =>
+        cpg.method
+          .fullName(".*Circle:describe")
+          .call
+          .nameExact("area")
+          .methodFullName
+          .l shouldBe List("shapes.js::program:Circle:area")
+        cpg.method
+          .fullName(".*Square:describe")
+          .call
+          .nameExact("area")
+          .methodFullName
+          .l shouldBe List("shapes.js::program:Square:area")
+      }
+    }
   }
 
   "Kotlin, with no Joern distribution" should {
