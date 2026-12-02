@@ -332,6 +332,21 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
         }
       }
 
+    val declaredInSources = internal.map(_.fullName).toSet
+
+    // The frontend named the method after the type the call was made on, where it is declared further up the
+    // hierarchy: the name it wrote has no body behind it, while an ancestor's does. `csharpsrc2cpg` does this to
+    // 2896 of Newtonsoft.Json's 7780 calls -- `this.WriteTokenInternal(t)` inside `BsonBinaryWriter` points at
+    // `BsonBinaryWriter.WriteTokenInternal`, a method no type has, while `JsonWriter` holds the body.
+    //
+    // This is method lookup through the hierarchy, read from the CPG's own inheritance edges, which is why it needs
+    // no table of declarations the way Go's promoted methods did.
+    def namesAStub(call: Call): Boolean =
+      declaringType(call).exists { owner =>
+        typeByFull.contains(owner) && !declaredInSources.contains(call.methodFullName) &&
+        methodsOf(owner).contains(call.name)
+      }
+
     def contradictsReceiver(call: Call): Boolean =
       declaringType(call).exists { chosen =>
         receiverTypes(call).exists { receiver =>
@@ -339,25 +354,28 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
         }
       }
 
-    cpg.call.filter(c => isUnresolved(c) || contradictsReceiver(c)).filterNot(_.name.isEmpty).foreach { call =>
-      // A call that already names its declaring type is only looking for the right overload within it. The name index
-      // is for calls with no type at all.
-      // when the chosen callee contradicts the receiver, the receiver is what to go by
-      val named      = if (contradictsReceiver(call)) None else declaringType(call)
-      val byDeclared = named.toList.flatMap(methodsOf(_).getOrElse(call.name, Nil))
-      (if (named.isDefined) byDeclared else byReceiverType(call)).filter(compatible(call, _)) match {
-        case candidates @ (method :: _) =>
-          // the argument types decide when they can; otherwise the closest declaration in the chain, as before
-          link(call, bestByArgumentTypes(call, candidates).getOrElse(method), ReceiverTag)
-        case Nil if named.isDefined                  => // the frontend's type stands; do not guess past it
-        case Nil if GenericNames.contains(call.name) => // generic names are only linked through the receiver type
-        case Nil                                     =>
-          byName.get(call.name) match {
-            case Some(single :: Nil) if compatible(call, single) => link(call, single, Tag)
-            case _                                               =>
-          }
+    cpg.call
+      .filter(c => isUnresolved(c) || contradictsReceiver(c) || namesAStub(c))
+      .filterNot(_.name.isEmpty)
+      .foreach { call =>
+        // A call that already names its declaring type is only looking for the right overload within it. The name index
+        // is for calls with no type at all.
+        // when the chosen callee contradicts the receiver, the receiver is what to go by
+        val named      = if (contradictsReceiver(call)) None else declaringType(call)
+        val byDeclared = named.toList.flatMap(methodsOf(_).getOrElse(call.name, Nil))
+        (if (named.isDefined) byDeclared else byReceiverType(call)).filter(compatible(call, _)) match {
+          case candidates @ (method :: _) =>
+            // the argument types decide when they can; otherwise the closest declaration in the chain, as before
+            link(call, bestByArgumentTypes(call, candidates).getOrElse(method), ReceiverTag)
+          case Nil if named.isDefined                  => // the frontend's type stands; do not guess past it
+          case Nil if GenericNames.contains(call.name) => // generic names are only linked through the receiver type
+          case Nil                                     =>
+            byName.get(call.name) match {
+              case Some(single :: Nil) if compatible(call, single) => link(call, single, Tag)
+              case _                                               =>
+            }
+        }
       }
-    }
 
     // Last, so that nothing above can write over it: the source text is a better witness for which constructor was
     // meant than a lowering that dropped the class on the floor.

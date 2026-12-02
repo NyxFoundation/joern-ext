@@ -337,6 +337,39 @@ class InProcessLanguageTests extends AnyWordSpec with Matchers {
     }
   }
 
+  "C#, with no Joern distribution" should {
+    // csharpsrc2cpg names a call after the type it was made on, not the type that declares the method, so an
+    // inherited call points at a name no type has while the base class holds the body. On Newtonsoft.Json that was
+    // 2896 of 7780 calls, and the resolution ratio doubled when they were pointed at the hierarchy instead.
+    "follow an inherited call up to the class that declares it" in {
+      build(
+        "CSHARPSRC",
+        Map("Writers.cs" -> """namespace Demo
+            |{
+            |    public class Writer
+            |    {
+            |        protected void Emit(string text) { System.Console.Write(text); }
+            |    }
+            |
+            |    public class JsonWriter : Writer
+            |    {
+            |        public void WriteName(string name) { Emit(name); }
+            |    }
+            |}
+            |""".stripMargin)
+      ) { cpg =>
+        cpg.method
+          .fullName(".*JsonWriter.WriteName.*")
+          .call
+          .nameExact("Emit")
+          .callee(NoResolve)
+          .filterNot(_.isExternal)
+          .fullName
+          .l shouldBe List("Demo.Writer.Emit:System.Void(System.String)")
+      }
+    }
+  }
+
   "Ruby, with no Joern distribution" should {
     // rubysrc2cpg lowers `X.new(..)` to a temporary plus an `initialize` call, and the `<operator>.alloc` between
     // them carries no type and no children: the class survives only in the call's code. Every such call then

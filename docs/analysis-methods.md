@@ -87,6 +87,15 @@ methods).
 `BitbucketProvider.Data`, a method no type has, left as a body-less stub while the real body sat
 unreached in the same graph. Conflicts 2.8% → 0.5%, calls reaching a real body 2956 → 3105.
 
+The hierarchy in the CPG answers the same question without any table, and that is where it pays
+best. `csharpsrc2cpg` names a call after the type it was made *on* rather than the type that
+*declares* the method, so `this.WriteTokenInternal(t)` inside `BsonBinaryWriter` points at
+`BsonBinaryWriter.WriteTokenInternal` — a method no type has — while `JsonWriter` holds the body.
+On Newtonsoft.Json that was **2896 of 7780 calls**; pointing them at the closest declaration in the
+chain took calls reaching a real body from 2175 to 5031, and the resolution ratio from 0.28 to 0.65.
+Nothing moved in Go, Solidity, TypeScript, Java or C, which is the expected shape: a rule that only
+fires where a name has no body behind it cannot disturb a graph that has one.
+
 The same lookup, asked the other way round, catches a frontend that resolved by name against its own
 record of the receiver: `jssrc2cpg` sent `this._addCheck(..)` inside `ZodString` to
 `ZodDate._addCheck` while typing `this` as `ZodString` on the same call. A callee that contradicts
