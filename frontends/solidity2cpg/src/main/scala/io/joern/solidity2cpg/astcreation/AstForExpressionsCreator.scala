@@ -245,7 +245,7 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
           .orElse(SolidityDefines.AddressMembers.get(memberName))
           .orElse(Option.when(memberName == "length")("uint256"))
           .orElse(Option.when(memberName == "selector")("bytes4"))
-          .orElse(scope.nestedTypeFullName(baseName).map(_ => baseName).filter(_ => false))
+          .orElse(rootTypeOf(baseAst).flatMap(scope.memberTypeOf(_, memberName)))
           .getOrElse(Defines.Any)
         fieldAccessAst(node, node, baseAst, node.code, memberName, typeFullName)
       case None => notHandledYet(node)
@@ -337,7 +337,7 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
     argNames: Seq[String],
     options: Seq[(String, SolidityNodeInfo)]
   ): Ast = {
-    def argAsts: Seq[Ast] = {
+    lazy val argAsts: Seq[Ast] = {
       val regular = args.zipWithIndex.map { case (arg, i) =>
         withArgName(astForExpression(arg), argNames.lift(i))
       }
@@ -369,7 +369,7 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
         } else {
           scope.lookupCallable(
             name,
-            args.size,
+            argAsts.map(a => rootTypeOf(a).getOrElse(Defines.Any)),
             Set(CallableDecl.Function, CallableDecl.Event, CallableDecl.Error)
           ) match {
             case Some(decl) =>
@@ -445,23 +445,25 @@ trait AstForExpressionsCreator(implicit withSchemaValidation: ValidationMode) { 
       case MemberAccess => callee.str(ParserKeys.MemberName).getOrElse(callee.code)
       case _            => callee.code
     }
-    val (fullName, signature) = scope.lookupCallable(name, args.size, kinds) match {
-      case Some(decl) => (decl.fullName, decl.signature)
-      case None       =>
-        val owner = callee.node match {
-          case MemberAccess =>
-            callee
-              .field(ParserKeys.Expression)
-              .map(createNodeInfo)
-              .flatMap(_.str(ParserKeys.Name))
-              .getOrElse(Defines.UnresolvedNamespace)
-          case _ => Defines.UnresolvedNamespace
-        }
-        (s"$owner.$name:${Defines.UnresolvedSignature}(${args.size})", "")
-    }
+    lazy val argAsts          = args.map(astForExpression)
+    val (fullName, signature) =
+      scope.lookupCallable(name, argAsts.map(a => rootTypeOf(a).getOrElse(Defines.Any)), kinds) match {
+        case Some(decl) => (decl.fullName, decl.signature)
+        case None       =>
+          val owner = callee.node match {
+            case MemberAccess =>
+              callee
+                .field(ParserKeys.Expression)
+                .map(createNodeInfo)
+                .flatMap(_.str(ParserKeys.Name))
+                .getOrElse(Defines.UnresolvedNamespace)
+            case _ => Defines.UnresolvedNamespace
+          }
+          (s"$owner.$name:${Defines.UnresolvedSignature}(${args.size})", "")
+      }
     val callNode_ =
       callNode(call, code, name, fullName, DispatchTypes.STATIC_DISPATCH, Some(signature), Some(SolidityDefines.Void))
-    callAst(callNode_, args.map(astForExpression))
+    callAst(callNode_, argAsts)
   }
 
   private def astForMemberCall(

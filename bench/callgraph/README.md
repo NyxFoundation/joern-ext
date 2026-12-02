@@ -252,6 +252,61 @@ wrong definition. The `construction` bucket is `rust2cpg` modelling `ExitCode::G
 call, which the compiler has no call for; the `extra` ones are calls the compiler dropped as dead or
 never instantiated.
 
+## Solidity
+
+`solc` resolves every identifier to the node that declares it and writes the id in
+`referencedDeclaration`, so this deterministic side is not an approximation of a call graph: it is
+the compiler's own answer to "which function is this".
+
+```sh
+solc --base-path . --combined-json ast $(find contracts -name '*.sol' | sort) > ast.json
+bench/callgraph/from-solc-ast.py ast.json > cg-sol.tsv
+
+joern-ext run -i contracts --language SOLIDITY --no-dataflow -o src
+joern --script bench/callgraph/extract.sc --param path=src/cpg.bin --param out=cg-src.tsv
+bench/callgraph/compare.py --heuristic cg-src.tsv --deterministic cg-sol.tsv \
+  --classify 'builtin=^<(builtin|yul)>\.'
+```
+
+The converter rebuilds names in `solidity2cpg`'s own shape from the AST's `typeName` nodes, not from
+`typeDescriptions`: the latter is canonical (`struct Checkpoints.Trace208 storage pointer`) where a
+source frontend writes what the source wrote, and comparing those would measure spelling. `builtin`
+collects `require`, `keccak256` and the Yul operators, which are calls in the CPG and no call at all
+in an AST of declarations.
+
+OpenZeppelin Contracts v5.1.0, 261 files — and this is the frontend this project owns, so every row
+is a fix rather than a finding:
+
+| | exact | conflict | coverage | calls reaching a body |
+|---|---|---|---|---|
+| as measured first | 46.7% | 335 | 0.853 | 0.941 |
+| overload resolution by argument type | 46.7% | 335 | 0.853 | 0.941 |
+| + types registered before signatures | 49.8% | 223 | 0.891 | 0.992 |
+| + struct fields typed | **51.8%** | **157** | **0.898** | **0.993** |
+
+Three defects, each the same shape: a name that should have been decided by a declaration was
+decided by position instead.
+
+- **Overloads were chosen by argument count.** `EnumerableMap` overloads `set` on nothing but its
+  first parameter, and the overload for one container calls the overload for another. Taking the
+  first candidate of the right arity takes the function doing the calling, so the graph gained a
+  recursion the program does not have and lost the edge it does. Now the candidates of the right
+  arity are narrowed by the argument types that are known, and where none are the first is still
+  taken — so nothing that worked before stopped working.
+- **A nested type had two names.** Signatures were built while the contract's scope was still being
+  assembled, so a parameter read `Bytes32ToAddressMap` where the method node said
+  `EnumerableMap.Bytes32ToAddressMap`, and a call resolved through the signature named a method no
+  node had. Solidity makes a contract's declarations visible throughout it whatever order they are
+  written in, so the types have to be registered before anything that can name one. That one change
+  took calls reaching a real body from 0.941 to 0.992.
+- **Struct fields had no type.** `map._inner` was `ANY`, which left overload resolution nothing to
+  choose by in exactly the case it was needed. The declared member types were in the graph already;
+  they are now in the scope too.
+
+The first of those three shows nothing on its own line. It needed the other two before it could act
+— the types it compares were the ones spelled two ways and the ones missing — which is the argument
+for landing a benchmark before the fixes rather than after.
+
 ## Where each language stands
 
 | language | deterministic side | exact | conflict | untyped | agreement | coverage |
@@ -262,6 +317,8 @@ never instantiated.
 | Rust, intra-crate | rustc IR | 50.0% | 0 | 0% | — | 0.993 |
 | Go, stubs + scope + method sets | `x/tools` static | 78.1% | 0.5% | 9.0% | 0.858 | 0.883 |
 | Go, as first measured | `x/tools` static | 66.7% | 5.0% | 18.4% | 0.818 | 0.756 |
+| Solidity | `solc` AST | 51.8% | 4.4% | 0.3% | 0.891 | 0.898 |
+| Solidity, as first measured | `solc` AST | 46.7% | 9.3% | 0.5% | 0.806 | 0.853 |
 
 Read down the `conflict` column: **no language now resolves a call to the wrong definition at any
 meaningful rate.** The work left is not accuracy of resolution, it is **reach**.

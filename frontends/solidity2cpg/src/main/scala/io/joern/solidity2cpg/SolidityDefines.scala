@@ -27,6 +27,29 @@ object SolidityDefines {
     if (open <= 0) "ANY" else signature.substring(0, open)
   }
 
+  /** The parameter types of a signature `<returnType>(<paramTypes>)`, split at the top level only: a parameter may
+    * itself be a tuple, a mapping or a function type, and those commas do not separate parameters.
+    */
+  def paramTypesOfSignature(signature: String): List[String] = {
+    val open = if (signature.startsWith("(")) signature.indexOf(")(") + 1 else signature.indexOf('(')
+    if (open < 0 || !signature.endsWith(")")) return Nil
+    val inner = signature.substring(open + 1, signature.length - 1)
+    if (inner.isEmpty) return Nil
+    val out   = List.newBuilder[String]
+    var depth = 0
+    var start = 0
+    inner.zipWithIndex.foreach {
+      case ('(' | '[', _)         => depth += 1
+      case (')' | ']', _)         => depth -= 1
+      case (',', i) if depth == 0 =>
+        out += inner.substring(start, i)
+        start = i + 1
+      case _ =>
+    }
+    out += inner.substring(start)
+    out.result().map(_.trim)
+  }
+
   val Void                = "void"
   val ConstructorName     = "<init>"
   val FallbackName        = "fallback"

@@ -286,6 +286,26 @@ def main() -> int:
     det_by_name: dict[tuple[str, str], set[str]] = defaultdict(set)
     for a, b in det:
         det_by_name[(strip_sig(a), call_key(b))].add(b)
+    # every full name the compiler used for a given caller and class.method, for telling an unknown
+    # signature from a known one that names a different overload
+    det_signatures: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for a, b in det:
+        det_signatures[(strip_sig(a), strip_sig(b))].add(b)
+
+    def constructor_of_inner_class(ours: str, theirs: set[str]) -> bool:
+        """javac gives an inner class's constructor the enclosing instance, and for a private one a
+        synthetic marker too. The source wrote neither, so our parameter list is theirs with the
+        leading ones removed."""
+        if split_method(ours)[1] != "<init>" or not SIGNATURE_SEPARATOR:
+            return False
+        mine = ours.split("(", 1)[-1]
+        return any(other.split("(", 1)[-1].endswith(mine) for other in theirs)
+
+    def signature_known(callee: str) -> bool:
+        """Did the frontend commit to an overload, or admit it did not know?"""
+        if not SIGNATURE_SEPARATOR or SIGNATURE_SEPARATOR not in callee:
+            return False
+        return not MARKER.search(callee.split(SIGNATURE_SEPARATOR, 1)[1])
 
     classifiers = []
     for spec in args.classify:
@@ -309,8 +329,16 @@ def main() -> int:
             exact.append(edge)
             covered.add((strip_sig(caller), strip_sig(callee)))
         elif (strip_sig(caller), strip_sig(callee)) in method_det:
-            method.append(edge)
-            covered.add((strip_sig(caller), strip_sig(callee)))
+            # The class and the method agree. If the signature does too the edge would have been
+            # exact, so either the frontend did not know the overload -- which `method` is for -- or
+            # it chose one the compiler did not, which is a disagreement like any other and must not
+            # hide here. OpenZeppelin's EnumerableSet is all overloads of one name.
+            rivals = det_signatures[(strip_sig(caller), strip_sig(callee))]
+            if signature_known(callee) and not constructor_of_inner_class(callee, rivals):
+                conflict.append(edge)
+            else:
+                method.append(edge)
+                covered.add((strip_sig(caller), strip_sig(callee)))
         else:
             rivals = det_by_name.get((strip_sig(caller), call_key(callee)), set())
             # the compiler named the method at a different level of the same hierarchy

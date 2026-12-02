@@ -44,7 +44,10 @@ trait AstForDeclarationsCreator(implicit withSchemaValidation: ValidationMode) {
               .toSet
           }
         case StructDefinition | EnumDefinition =>
-          child.str(ParserKeys.Name).foreach(fileScope.types.add)
+          child.str(ParserKeys.Name).foreach { typeName =>
+            fileScope.types.add(typeName)
+            if (is(child, StructDefinition)) fileScope.structMembers(typeName) = structMemberTypes(child)
+          }
         case FunctionDefinition | EventDefinition | CustomErrorDefinition =>
           callableDeclFor(child, prefix = "").foreach { decl =>
             fileScope.functions.updateWith(decl.name)(existing => Some(decl :: existing.getOrElse(Nil)))
@@ -174,6 +177,19 @@ trait AstForDeclarationsCreator(implicit withSchemaValidation: ValidationMode) {
     inheritedMembers(baseContracts).foreach { case (memberName, typeFullName) =>
       contractScope.members(memberName) = typeFullName
     }
+    // A contract's declarations are visible throughout it whatever order they are written in, so the types it
+    // declares have to be registered before anything that could name one. Building a signature first gives
+    // `Bytes32ToAddressMap` where the method node later says `EnumerableMap.Bytes32ToAddressMap`, and a call
+    // resolved through that signature then names a method no node has.
+    subNodes.foreach { sub =>
+      sub.node match {
+        case StructDefinition | EnumDefinition | TypeDefinition =>
+          sub.str(ParserKeys.Name).foreach(contractScope.nestedTypes.add)
+        case _ =>
+      }
+    }
+    scope.pushNewScope(contractScope)
+
     subNodes.foreach { sub =>
       sub.node match {
         case StateVariableDeclaration =>
@@ -195,7 +211,12 @@ trait AstForDeclarationsCreator(implicit withSchemaValidation: ValidationMode) {
             contractScope.callables.updateWith(decl.name)(existing => Some(decl :: existing.getOrElse(Nil)))
           }
         case StructDefinition | EnumDefinition | TypeDefinition =>
-          sub.str(ParserKeys.Name).foreach(contractScope.nestedTypes.add)
+          if (is(sub, StructDefinition)) {
+            for {
+              typeName <- sub.str(ParserKeys.Name)
+              file     <- scope.enclosingFile
+            } file.structMembers(s"$name.$typeName") = structMemberTypes(sub)
+          }
           if (is(sub, TypeDefinition)) {
             for {
               typeName   <- sub.str(ParserKeys.Name)
@@ -208,7 +229,6 @@ trait AstForDeclarationsCreator(implicit withSchemaValidation: ValidationMode) {
       }
     }
 
-    scope.pushNewScope(contractScope)
     val memberAsts = subNodes.filter(is(_, StateVariableDeclaration)).flatMap(astsForStateVariable)
     val getterAsts = subNodes.filter(is(_, StateVariableDeclaration)).flatMap(astsForPublicGetters)
     val initAsts   = subNodes.filter(is(_, StateVariableDeclaration)).flatMap(astsForStateVariableInitializer)
@@ -560,6 +580,14 @@ trait AstForDeclarationsCreator(implicit withSchemaValidation: ValidationMode) {
       annotations
     )
   }
+
+  /** The declared type of each member of a struct, by name. */
+  private def structMemberTypes(node: SolidityNodeInfo): Map[String, String] =
+    node
+      .arr(ParserKeys.Members)
+      .map(createNodeInfo)
+      .flatMap(m => m.str(ParserKeys.Name).map(_ -> typeFullNameOfDeclaration(m)))
+      .toMap
 
   protected def astForStruct(node: SolidityNodeInfo): Ast = {
     val name                         = node.str(ParserKeys.Name).getOrElse(Defines.Unknown)
