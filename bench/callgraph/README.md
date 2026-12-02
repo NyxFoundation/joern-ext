@@ -155,9 +155,87 @@ The same rule catches Java: `BenchmarkTest00003.getClass` names a method on the 
 than on `java.lang.Object` where it is declared. Nothing is lost there, because the real target has
 no body either — which is why the count requires a reachable body to exist.
 
-## Other languages
+## C
 
-The same shape works wherever a compiler will emit a resolved graph — clang for C, MIR for Rust —
-and `compare.py` is language-neutral apart from the normalisation rules, which are named inputs
-rather than built in. Defaults were only changed for the JVM languages, because those are the ones
-a deterministic graph has been measured against.
+`clang -O0` is the deterministic side. At `-O0` nothing is inlined, so every call the source wrote is
+still a call and the only transformation that has happened is the one that matters here: the
+preprocessor has run.
+
+```sh
+for f in *.c; do clang -O0 -g0 -S -emit-llvm -I. -o ll/${f%.c}.ll "$f"; done
+bench/callgraph/from-llvm-ir.py ll/*.ll > cg-c.tsv
+
+joern-ext run -i . --language NEWC --no-dataflow -o src
+joern --script bench/callgraph/extract.sc --param path=src/cpg.bin --param out=cg-src.tsv
+bench/callgraph/compare.py --heuristic cg-src.tsv --deterministic cg-c.tsv \
+  --classify 'macro=^[^:]*\.[ch]:'
+```
+
+zlib, 15 translation units:
+
+| exact | conflict | extra | macro | agreement | coverage |
+|---|---|---|---|---|---|
+| 35.6% | 0 | 1.1% | **63.3%** | 0.970 | 0.944 |
+
+Of the calls that are calls, the graph is right: no misresolution anywhere, and it has 94% of what
+the compiler has. The 1.1% left over is code behind an `#ifdef` the two sides resolved differently
+(ARM intrinsics, mostly), which is the same cause as everything else here.
+
+**Two thirds of what the CPG calls a call is a macro reference.** `c2cpg` does not preprocess, so
+`Z_OK` becomes a call to `zlib.h:Z_OK:int(0)`, and this is not only a counting problem: 267 of them
+are function-like macros carrying arguments — `put_byte(s, c)`, `ZALLOC(strm, items, size)`,
+`send_bits(s, value, length)` — and all 142 macro "methods" are body-less external stubs. Data
+flowing into a macro stops there. In C, where macros are the idiom, that is a large hole.
+
+## Rust
+
+`rustc` emits LLVM IR with its legacy symbol mangling, which is Itanium-shaped and carries the fully
+qualified path, so the same extractor reads it.
+
+```sh
+RUSTC_BOOTSTRAP=1 cargo rustc -- --emit=llvm-ir -C debuginfo=0
+bench/callgraph/from-llvm-ir.py --demangle=rust target/debug/deps/<crate>-*.ll > cg-rs.tsv
+
+joern-ext run -i . --language RUST --no-dataflow -o src
+joern --script bench/callgraph/extract.sc --param path=src/cpg.bin --param out=cg-src.tsv
+bench/callgraph/compare.py --heuristic cg-src.tsv --deterministic cg-rs.tsv \
+  --path-separator '::' --signature-separator '' --erase-generics \
+  --only-caller '^mycrate::' --only-callee '^mycrate::' \
+  --ignore '<lambda>' --ignore '\{\{closure\}\}' --ignore '::<init>$' \
+  --classify 'construction=::[A-Z][A-Za-z0-9_]*$'
+```
+
+`--signature-separator ''` is not optional: `:` is Rust's path separator, and leaving the JVM default
+in place truncates `fd::output::print_entry` to `fd`.
+
+The comparison is confined to the crate's own functions. Across a crate boundary the compiler writes
+the canonical path (`core::str::<impl str>::parse::<f64>`) where the source wrote `str::parse`, and
+that difference measures neither side's resolution. Within the crate both spell paths the same way,
+once `--erase-generics` removes what monomorphisation changed — the compiler writes `Vec<String>`
+where the declaration said `Vec<T, A>`, and elides lifetimes the source wrote.
+
+fd, 23 files:
+
+| exact | conflict | extra | construction | coverage |
+|---|---|---|---|---|
+| 50.0% | **0** | 14.3% | 35.7% | **0.993** |
+
+The intra-crate call graph is correct: 136 of the compiler's 137 edges, nothing resolved to the
+wrong definition. The `construction` bucket is `rust2cpg` modelling `ExitCode::GeneralError` as a
+call, which the compiler has no call for; the `extra` ones are calls the compiler dropped as dead or
+never instantiated.
+
+## Where each language stands
+
+| language | deterministic side | exact | conflict | untyped | agreement | coverage |
+|---|---|---|---|---|---|---|
+| Java, `--classpath` | javac bytecode | 96.5% | 0 | 0% | 0.990 | 0.984 |
+| Java, no classpath | javac bytecode | 48.6% | 2.3% | 23.1% | 0.970 | 0.713 |
+| C | clang `-O0` IR | 35.6% | 0 | 0% | 0.970 | 0.944 |
+| Rust, intra-crate | rustc IR | 50.0% | 0 | 0% | — | 0.993 |
+| Go | `x/tools` static | 66.7% | 5.0% | **18.4%** | 0.818 | 0.756 |
+
+Read down the `conflict` column: three of the four never resolve a call to the wrong definition. The
+work left is not accuracy of resolution, it is **reach** — the calls where a frontend has no type at
+all (Go), or where the thing called has no body to reach (C macros, Go's promoted methods). Those
+are what the passes in `overlays/` are for, and what the next rows of this table should move.

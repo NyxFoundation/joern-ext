@@ -14,7 +14,7 @@
     .filterNot(_.isExternal)
     .flatMap { m =>
       val caller = m.fullName
-      m.call.filterNot(_.name.startsWith("<operator>")).map(c => s"$caller\t${c.methodFullName}")
+      m.call.filterNot(_.name.startsWith("<operator")).map(c => s"$caller\t${c.methodFullName}")
     }
     .l
     .distinct

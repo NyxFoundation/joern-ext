@@ -56,30 +56,62 @@ DESUGARED = (
     re.compile(r"\.addSuppressed:"),
 )
 
+# How a full name is put together differs by language, and guessing wrongly silently destroys the
+# comparison: splitting a Rust path on `:` leaves `fd` where `fd::output::print_entry` was. Both are
+# set from the run, defaulting to the JVM shape `pkg.Class.method:returnType(argTypes)`.
+SIGNATURE_SEPARATOR = ":"
+PATH_SEPARATOR = "."
+
+
+def erase_generics(name: str) -> str:
+    """Remove `<...>` groups that are argument lists, keeping a leading `<T as Trait>` path."""
+    out, i, depth, start = [], 0, 0, -1
+    while i < len(name):
+        c = name[i]
+        if c == "<" and depth == 0:
+            previous = name[i - 1] if i else ""
+            # an argument list follows the thing it parameterises, or a turbofish `::`
+            if previous.isalnum() or previous == "_" or previous == ":":
+                depth, start = 1, i
+            else:
+                out.append(c)
+        elif depth:
+            depth += {"<": 1, ">": -1}.get(c, 0)
+            if depth == 0:
+                out.append("")  # the whole group goes
+        else:
+            out.append(c)
+        i += 1
+    erased = "".join(out)
+    return erased.replace("::::", "::").rstrip(":") if start >= 0 else name
+
+
 def strip_sig(full_name: str) -> str:
     """`pkg.Class.method:void(java.lang.String)` -> `pkg.Class.method`."""
-    return full_name.split(":", 1)[0]
+    return full_name.split(SIGNATURE_SEPARATOR, 1)[0] if SIGNATURE_SEPARATOR else full_name
 
 
 def split_method(full_name: str) -> tuple[str, str]:
     """`pkg.Class.method:sig` -> (`pkg.Class`, `method`)."""
     qualified = strip_sig(full_name)
-    owner, _, name = qualified.rpartition(".")
+    owner, _, name = qualified.rpartition(PATH_SEPARATOR)
     return owner, name
 
 
 # A callee the frontend could not attach to any type. Frontends say so in their own dialects --
 # `<unresolvedNamespace>.println`, `ANY.<init>`, `<operator>.alloc.<init>.setPath`,
-# `time.Now.<ReturnType>.<unknown>.Add` -- but the shape is the same one every time: a marker in
-# angle brackets, or the receiver EXPRESSION spliced into the owner where a type should be. The
-# distinction worth keeping is between that and a real resolution, so the test is on the OWNER: a
-# type name does not contain `<...>`.
-MARKER = re.compile(r"<[A-Za-z]")
+# `time.Now.<ReturnType>.<unknown>.Add` -- but the vocabulary is small and shared, so the test is on
+# the words rather than on the shape. Shape does not work: `<T as Trait>::method` is a Rust path, not
+# a failure, and `<lambda>` and `<init>` are real names everywhere.
+MARKERS = r"unresolved\w*|unknown\w*|empty|operator\w*|returnValue|ReturnType|FieldAccess|member"
+MARKER = re.compile(rf"<({MARKERS})>?")
 
 
 def is_untyped(callee: str) -> bool:
     owner, name = split_method(callee)
-    return not name or owner in ("", "ANY") or bool(MARKER.search(owner))
+    # An empty owner is not a failure: C and Go have free functions, and a bare name is their whole
+    # identity. Only a marker, or the frontend's own word for "any type", says a type was missing.
+    return not name or owner == "ANY" or bool(MARKER.search(owner))
 
 
 def call_key(full_name: str) -> str:
@@ -91,7 +123,7 @@ def call_key(full_name: str) -> str:
     constructors of genuinely different types still differ by it, which is the case worth catching.
     """
     owner, name = split_method(full_name)
-    return f"{owner.rpartition('.')[2]}.<init>" if name == "<init>" else name
+    return f"{owner.rpartition(PATH_SEPARATOR)[2]}{PATH_SEPARATOR}<init>" if name == "<init>" else name
 
 
 def load_types(path: pathlib.Path) -> dict[str, set[str]]:
@@ -145,6 +177,45 @@ def main() -> int:
         "graph is scored against everything the compiler compiled",
     )
     ap.add_argument(
+        "--path-separator",
+        default=".",
+        metavar="SEP",
+        help="what separates a method from the type or module that owns it (`::` for Rust)",
+    )
+    ap.add_argument(
+        "--signature-separator",
+        default=":",
+        metavar="SEP",
+        help="what begins the signature in a full name, empty when the language's names carry none. "
+        "`:` is also Rust's path separator, so leaving it set there truncates every name",
+    )
+    ap.add_argument(
+        "--classify",
+        action="append",
+        default=[],
+        metavar="LABEL=REGEX",
+        help="pull heuristic edges whose callee matches into a bucket of their own, reported and "
+        "excluded from the agreement. For a category that is large, real, and nothing to do with "
+        "resolution: C macro references are calls in a CPG built without a preprocessor and are "
+        "not calls at all in compiled code. Repeatable",
+    )
+    ap.add_argument(
+        "--erase-generics",
+        action="store_true",
+        help="drop generic argument lists from both sides. Monomorphisation is a compilation step "
+        "like any other: the compiler writes `Vec<String>` where the source wrote `Vec<T, A>`, and "
+        "lifetimes it elides entirely. A leading `<T as Trait>::` is a qualified path, not an "
+        "argument list, and is kept",
+    )
+    ap.add_argument(
+        "--only-callee",
+        metavar="REGEX",
+        help="keep only edges whose callee matches. Use it to confine the comparison to a project's "
+        "own functions, where both sides spell a path the same way. Across crate or module "
+        "boundaries a compiler may canonicalise a path the source never wrote, and the difference "
+        "then says nothing about resolution",
+    )
+    ap.add_argument(
         "--ignore",
         action="append",
         default=[],
@@ -166,11 +237,21 @@ def main() -> int:
     )
     args = ap.parse_args()
 
+    global SIGNATURE_SEPARATOR, PATH_SEPARATOR
+    SIGNATURE_SEPARATOR, PATH_SEPARATOR = args.signature_separator, args.path_separator
+
     heur, det = load(args.heuristic), load(args.deterministic)
+    if args.erase_generics:
+        heur = [(erase_generics(a), erase_generics(b)) for a, b in heur]
+        det = [(erase_generics(a), erase_generics(b)) for a, b in det]
     if args.only_caller:
         keep = re.compile(args.only_caller)
         heur = [e for e in heur if keep.search(e[0])]
         det = [e for e in det if keep.search(e[0])]
+    if args.only_callee:
+        keep = re.compile(args.only_callee)
+        heur = [e for e in heur if keep.search(e[1])]
+        det = [e for e in det if keep.search(e[1])]
     for pattern in map(re.compile, args.ignore):
         heur = [e for e in heur if not (pattern.search(e[0]) or pattern.search(e[1]))]
         det = [e for e in det if not (pattern.search(e[0]) or pattern.search(e[1]))]
@@ -206,6 +287,12 @@ def main() -> int:
     for a, b in det:
         det_by_name[(strip_sig(a), call_key(b))].add(b)
 
+    classifiers = []
+    for spec in args.classify:
+        label, _, pattern = spec.partition("=")
+        classifiers.append((label, re.compile(pattern)))
+    classified: dict[str, list[tuple[str, str]]] = {label: [] for label, _ in classifiers}
+
     exact, method, conflict, extra, untyped = [], [], [], [], []
     # Keys of the compiler's graph this run accounted for. An edge matched through the hierarchy is
     # credited against the compiler's own key, not ours, or it would be reported as missed as well.
@@ -213,7 +300,10 @@ def main() -> int:
     for edge in heur:
         caller, callee = edge
         owner, _ = split_method(callee)
-        if is_untyped(callee):
+        hit = next((label for label, pattern in classifiers if pattern.search(callee)), None)
+        if hit is not None:
+            classified[hit].append(edge)
+        elif is_untyped(callee):
             untyped.append(edge)
         elif edge in exact_det:
             exact.append(edge)
@@ -239,16 +329,16 @@ def main() -> int:
     print(f"heuristic edges     {total:7}")
     print(f"deterministic edges {len(det):7}  ({len(method_det)} distinct class.method pairs)")
     print()
-    for label, bucket in (
+    for label, bucket in [
         ("exact", exact),
         ("method", method),
         ("conflict", conflict),
         ("extra", extra),
         ("untyped", untyped),
-    ):
+    ] + [(label, classified[label]) for label, _ in classifiers]:
         print(f"  {label:9} {len(bucket):7}  {len(bucket)/total:6.1%}")
     print()
-    typed = total - len(untyped)
+    typed = total - len(untyped) - sum(len(b) for b in classified.values())
     print(f"agreement (exact+method / typed)  {(len(exact)+len(method))/typed:.3f}")
     print(f"conflict rate (conflict / typed)  {len(conflict)/typed:.3f}")
     print(f"coverage of the compiler's graph  {len(covered)/len(method_det):.3f}  ({len(missed)} missed)")
