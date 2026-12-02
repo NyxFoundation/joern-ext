@@ -2,7 +2,7 @@ package io.nyxfoundation.joernext.overlays
 
 import io.joern.x2cpg.Defines
 import io.shiftleft.codepropertygraph.generated.{Cpg, EdgeTypes, Properties, PropertyNames}
-import io.shiftleft.codepropertygraph.generated.nodes.{Call, Method, NewTag}
+import io.shiftleft.codepropertygraph.generated.nodes.{Call, Identifier, Method, NewTag}
 import io.shiftleft.passes.CpgPass
 import io.shiftleft.semanticcpg.language.*
 import io.shiftleft.semanticcpg.layers.{LayerCreator, LayerCreatorContext, LayerCreatorOptions}
@@ -220,18 +220,43 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
     def receiverTypes(call: Call): List[String] = call.argument.find(_.argumentIndex == 0).toList.flatMap { r =>
       val declared = Option(r.property(Properties.TypeFullName)).filter(t => t.nonEmpty && t != Defines.Any)
       val hints    = Option(r.property(Properties.DynamicTypeHintFullName)).toList.flatten
-      (declared.toList ++ hints).map(_.stripSuffix("<class>")).distinct
+      // `ZodOptional.create(..)`: the receiver is not a value of a type, it is the type. The frontend gives the
+      // identifier no type of its own -- there is none to give -- so the name identifies it. Every project type of
+      // that name is a candidate, and declaring the method being called is what narrows them, which also tells a
+      // class apart from an enum member sharing its name.
+      val asType = Option
+        .when(declared.isEmpty && hints.isEmpty)(r)
+        .collect { case identifier: Identifier => identifier.name }
+        .toList
+        .flatMap(name => typeByName.getOrElse(name, Nil).map(_.fullName))
+      (declared.toList ++ hints ++ asType).map(_.stripSuffix("<class>")).distinct
     }
     // methods of a type, and of everything it inherits from, indexed by name: the same receiver type is asked about
     // once per call site, so the per-type index is built once and reused
+    // A frontend can leave a declaration with no body at all: `static create = (..) => {}` gives
+    // `ZodOptional:create` as a stub. Naming a call after one beats leaving it `<unknownFullName>`, but only where
+    // nothing with a body fits, and only where the frontend had no answer of its own.
+    val stubsByType = cpg.method
+      .filter(_.isExternal)
+      .filterNot(m => m.name.startsWith("<") || m.name.isEmpty)
+      .l
+      .flatMap(method => ownerOf(method.fullName, method.name).map(_ -> method))
+      .groupMap(_._1)(_._2)
+
     val methodsByTypeAndName = scala.collection.mutable.HashMap.empty[String, Map[String, List[Method]]]
     def methodsOf(typeFullName: String): Map[String, List[Method]] =
       methodsByTypeAndName.getOrElseUpdate(
         typeFullName,
         chain(typeFullName).flatMap(methodsByType.getOrElse(_, Nil)).groupBy(_.name)
       )
-    def byReceiverType(call: Call): List[Method] =
-      receiverTypes(call).flatMap(methodsOf(_).getOrElse(call.name, Nil)).distinct
+    def byReceiverType(call: Call): List[Method] = {
+      val types = receiverTypes(call)
+      types.flatMap(methodsOf(_).getOrElse(call.name, Nil)).distinct match {
+        case Nil =>
+          types.flatMap(t => chain(t).flatMap(stubsByType.getOrElse(_, Nil))).filter(_.name == call.name).distinct
+        case resolved => resolved
+      }
+    }
 
     // Several methods of a type can share a name, and the declared types of the arguments are what tell them
     // apart. A library written over a generic container -- `EnumerableSet.add(AddressSet, address)` beside

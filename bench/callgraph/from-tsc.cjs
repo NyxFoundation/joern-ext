@@ -32,6 +32,11 @@ function nameOf(node) {
     return ts.isIdentifier(node.name) ? node.name.text : null;
   }
   if (ts.isConstructorDeclaration(node)) return "<init>";
+  // `static create = (..) => {}` is how a class method is often written; the declaration is a property
+  if (ts.isPropertyDeclaration(node) && ts.isIdentifier(node.name)) {
+    const init = node.initializer;
+    if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) return node.name.text;
+  }
   // `const f = () => ...` and `const f = function () {}` are named by the variable
   if ((ts.isFunctionExpression(node) || ts.isArrowFunction(node)) && node.parent && ts.isVariableDeclaration(node.parent)) {
     return ts.isIdentifier(node.parent.name) ? node.parent.name.text : null;

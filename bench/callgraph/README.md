@@ -406,7 +406,8 @@ zod v3, 22 files:
 | | exact | conflict | extra | untyped | builtin | agreement |
 |---|---|---|---|---|---|---|
 | as measured first | 24.6% | 7.1% | 19.2% | 24.9% | 23.8% | 0.488 |
-| **the receiver's type consulted** | **32.2%** | **1.0%** | 19.1% | 24.2% | 23.6% | **0.616** |
+| the receiver's type consulted | 32.2% | 1.0% | 19.1% | 24.2% | 23.6% | 0.616 |
+| **an identifier that names a type** | **32.4%** | **1.0%** | 19.1% | **23.3%** | 24.3% | **0.618** |
 
 **A method call went to whichever class declared that name first.** `this._addCheck(..)` inside
 `ZodString` resolved to `ZodDate._addCheck`, with `this` typed `types.ts::program:ZodString` on the
@@ -418,8 +419,17 @@ which `jssrc2cpg` leaves empty on every method, so the table was empty for JavaS
 TypeScript and the receiver could never decide anything. The owner is now taken from the method's
 own full name when the AST parent is missing, which is a fix for every frontend that leaves it so.
 
-The 24% still untyped is where the gap is now, and it is `jssrc2cpg`'s: a call on a value whose
-type it did not infer.
+`ZodOptional.create(..)` was `<unknownFullName>`: the receiver is not a value of a type, it *is* the
+type, and the frontend gives such an identifier no type because there is none to give. The project
+types of that name are now candidates, narrowed by which of them declares the method — which also
+tells a class apart from an enum member sharing its name. `static create = (..) => {}` leaves the
+declaration a body-less stub, so the call is named after the stub rather than linked to code; that
+is still better than nothing, and it is what `tsc` names it too, once the oracle is taught that a
+static property holding a function is a method (it was stopping at the class).
+
+The 23% still untyped is where the gap is now, and most of it is not resolution: `new Error(..)`,
+`.toString(16)`, `.test(..)` on built-ins, which would want an ECMAScript stub table the way Go
+wanted one for its standard library, and `_iterator_0.next()`, which is `for (… of …)` lowered.
 
 ## Where each language stands
 
@@ -433,7 +443,7 @@ type it did not infer.
 | Go, as first measured | `x/tools` static | 66.7% | 5.0% | 18.4% | 0.818 | 0.756 |
 | Solidity | `solc` AST | 55.6% | 0.6% | 0.3% | 0.956 | 0.961 |
 | Kotlin, `--classpath` | `kotlinc` bytecode | 26.9% | 3.8% | 0% | 0.630 | see above |
-| TypeScript | `tsc` checker | 32.2% | 1.0% | 24.2% | 0.616 | 0.407 |
+| TypeScript | `tsc` checker | 32.4% | 1.0% | 23.3% | 0.618 | 0.404 |
 | Solidity, as first measured | `solc` AST | 46.7% | 9.3% | 0.5% | 0.806 | 0.853 |
 
 Read down the `conflict` column: **no language now resolves a call to the wrong definition at any
