@@ -337,6 +337,37 @@ class InProcessLanguageTests extends AnyWordSpec with Matchers {
     }
   }
 
+  "Ruby, with no Joern distribution" should {
+    // rubysrc2cpg lowers `X.new(..)` to a temporary plus an `initialize` call, and the `<operator>.alloc` between
+    // them carries no type and no children: the class survives only in the call's code. Every such call then
+    // resolves to `__core.Array.initialize`, which is right for an array literal and wrong for a constructor --
+    // 305 of them in one subtree of discourse.
+    "send a constructor call to the class the source named" in {
+      build(
+        "RUBYSRC",
+        Map("app/models/report.rb" -> """class Report
+            |  def initialize(name)
+            |    @name = name
+            |  end
+            |end
+            |
+            |class Runner
+            |  def run(name)
+            |    Report.new(name)
+            |  end
+            |end
+            |""".stripMargin)
+      ) { cpg =>
+        cpg.method
+          .fullName(".*Runner.run")
+          .call
+          .nameExact("initialize")
+          .methodFullName
+          .l shouldBe List("app/models/report.rb:<main>.Report.initialize")
+      }
+    }
+  }
+
   "JavaScript, with no Joern distribution" should {
     "find the bundled astgen and recognise the Express route" in {
       build(

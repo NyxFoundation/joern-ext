@@ -127,6 +127,24 @@ object NameBasedCallLinker {
     * name, rather than by assuming one shape -- `types.ts::program:ZodDate:_addCheck` has no signature at all, and
     * reading one off the first colon leaves `types.ts`.
     */
+  /** `AboutSerializer.new(..)` -- the constant a constructor call names, when the source text still says so.
+    *
+    * `rubysrc2cpg` lowers `X.new(..)` to a temporary plus an `initialize` call, and the `<operator>.alloc` it writes in
+    * between has no children and no type: the class survives only in the call's `code`. The frontend then resolves
+    * every such call to `__core.Array.initialize`, which is right for an array literal and wrong for 305 constructor
+    * calls in one subtree of discourse alone.
+    *
+    * Reading the constant back out of the source text is a syntactic recovery of what the lowering dropped, not a
+    * guess: what it finds is then checked against the declarations, and used only if exactly one project type of that
+    * name declares the constructor.
+    */
+  private val ConstructorCall = """^\s*([A-Z][A-Za-z0-9_]*(?:::[A-Z][A-Za-z0-9_]*)*)\.new\b""".r
+
+  def constructedTypeName(call: Call): Option[String] =
+    Option.when(call.name == "initialize")(call.code).flatMap(ConstructorCall.findFirstMatchIn).map { found =>
+      found.group(1).split("::").last
+    }
+
   def ownerOf(fullName: String, name: String): Option[String] = {
     val qualified =
       if (fullName.endsWith(")") && fullName.contains(':')) fullName.substring(0, fullName.lastIndexOf(':'))
@@ -299,6 +317,21 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
     // respect. `jssrc2cpg` resolves `this._addCheck(..)` inside `ZodString` to `ZodDate._addCheck` -- by name,
     // across the file, while `this` is typed `ZodString` on the very same call. The receiver's type declares the
     // method; a name match on an unrelated type does not.
+    // The source text names a type whose constructor the project declares, and the frontend chose another. The
+    // name must pick out one type -- two classes of the same name is an ambiguity to leave alone -- but that type's
+    // constructor may be inherited, and there the closest declaration in the chain is the answer, as everywhere else.
+    def constructorOf(call: Call): Option[Method] =
+      constructedTypeName(call).flatMap { name =>
+        typeByName.getOrElse(name, Nil) match {
+          case declared :: Nil =>
+            methodsOf(declared.fullName)
+              .getOrElse("initialize", Nil)
+              .headOption
+              .filterNot(_.fullName == call.methodFullName)
+          case _ => None
+        }
+      }
+
     def contradictsReceiver(call: Call): Boolean =
       declaringType(call).exists { chosen =>
         receiverTypes(call).exists { receiver =>
@@ -325,5 +358,9 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
           }
       }
     }
+
+    // Last, so that nothing above can write over it: the source text is a better witness for which constructor was
+    // meant than a lowering that dropped the class on the floor.
+    cpg.call.nameExact("initialize").foreach(call => constructorOf(call).foreach(link(call, _, ReceiverTag)))
   }
 }

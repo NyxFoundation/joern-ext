@@ -107,6 +107,26 @@ a call's receiver position admits both values and types in every language that h
 zod declares both a class `ZodOptional` and an enum member of the same name, and only one of them
 has a `create`.
 
+### Recovering what a lowering dropped — Ruby constructors
+
+**What.** `rubysrc2cpg` lowers `X.new(..)` to a temporary plus an `initialize` call, and the
+`<operator>.alloc` it writes in between has no type, no children, and no dynamic type hint: the
+class survives only in the call's `code`. Every such call then resolves to `__core.Array.initialize`
+— right for an array literal, wrong for a constructor, and 305 of them in one subtree of discourse.
+
+**Why this one reads the source text.** Every other rule here derives from a declaration, because a
+name match is how a graph gains a confident wrong answer. This one reads a constant out of the
+call's own `code`, which is the source as written rather than a name that merely looks similar —
+and what it finds is then *checked* against the declarations: the constant must pick out exactly one
+type the project declares, and that type must have a constructor. The ambiguity rule is the usual
+one, with the usual exception for inheritance: two classes of that name is an ambiguity to leave
+alone, while a constructor inherited along the chain resolves to the closest declaration, as
+everywhere else.
+
+**Measured.** It fires only for classes declared inside the analysed tree, which is the honest
+limit: `Discourse::InvalidParameters.new(..)` stays unresolved because that class is not there to
+resolve to.
+
 ### Overload resolution by argument type — `SolidityScope.lookupCallable`
 
 **What.** Keep the candidates of the right arity, discard those an argument type rules out, prefer
