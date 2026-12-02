@@ -22,6 +22,7 @@ import io.joern.solidity2cpg.{Config as SolidityConfig, Solidity2Cpg}
 import io.joern.x2cpg.frontendspecific.{javasrc2cpg, jssrc2cpg, php2cpg, pysrc2cpg, rubysrc2cpg, swiftsrc2cpg}
 import io.joern.x2cpg.passes.frontend.XTypeRecoveryConfig
 import io.joern.x2cpg.{X2Cpg, X2CpgConfig, X2CpgFrontend}
+import scala.jdk.CollectionConverters.*
 import io.shiftleft.semanticcpg.Overlays
 import io.shiftleft.semanticcpg.layers.LayerCreator
 import io.joern.x2cpg.layers.*
@@ -171,6 +172,20 @@ object Pipeline {
     "SWIFTSRC"       -> (() => new SwiftSrc2Cpg())
   )
 
+  /** Languages whose frontend resolves calls from declarations rather than by inferring them from use.
+    *
+    * The distinction matters because the two passes that guess at unresolved calls -- the frontend's type recovery and
+    * this project's name-based linker -- were designed for languages where most calls are unresolvable in principle. On
+    * a language with a symbol solver, an unresolved call usually means the library is missing from the classpath, and
+    * guessing produces a confident wrong answer where there was an honest unknown. `bench/callgraph` measures this: on
+    * the OWASP Benchmark neither pass produced a single exactly-correct edge, while between them they misresolved 2571
+    * calls. The fix for those calls is `--classpath`, not inference.
+    *
+    * Only the JVM languages are listed, because those are the ones the benchmark covers. The others keep the old
+    * default until there is a deterministic graph to check them against.
+    */
+  private val ResolvedByDeclaration: Set[String] = Set("JAVASRC", "JAVA", "KOTLIN")
+
   /** The frontend-specific post-processing (type recovery, import resolution, ...) that `joern-parse` applies. */
   private def postProcessingLayer(language: String): Option[LayerCreator] = language match {
     case "JAVASRC"   => Some(new javasrc2cpg.JavaPostProcessing(XTypeRecoveryConfig()))
@@ -250,6 +265,35 @@ object Pipeline {
     }
   }
 
+  /** Every jar named by `--classpath`, whether given as a jar, a directory to search, or a classpath string. */
+  private def classpathJars(entries: Seq[String]): Set[String] = {
+    def jarsUnder(dir: Path): Seq[Path] = {
+      val stream = Files.walk(dir)
+      try stream.iterator().asScala.filter(p => Files.isRegularFile(p) && p.toString.endsWith(".jar")).toList
+      finally stream.close()
+    }
+    entries
+      .flatMap(_.split(java.io.File.pathSeparatorChar).toSeq)
+      .map(_.trim)
+      .filter(_.nonEmpty)
+      .map(Paths.get(_))
+      .flatMap {
+        case dir if Files.isDirectory(dir) => jarsUnder(dir)
+        case jar                           => Seq(jar)
+      }
+      .map(_.toAbsolutePath.toString)
+      .toSet
+  }
+
+  /** Hand the jars to whichever JVM frontend can use them for type resolution. Done on the config object rather than as
+    * a frontend argument, so that `--classpath` does not force the run out of this JVM and into a Joern distribution.
+    */
+  private def withClasspath(config: X2CpgConfig[?], jars: Set[String]): X2CpgConfig[?] = config match {
+    case c: JavaConfig                 => c.withInferenceJarPaths(jars)
+    case c: io.joern.kotlin2cpg.Config => c.withClasspath(jars)
+    case other                         => other
+  }
+
   private def parseInProcess(
     config: Main.Config,
     language: String,
@@ -263,6 +307,15 @@ object Pipeline {
       .withOutputPath(cpgPath.toString)
       .withReportMode(ReportMode.Json(Some(outDir.resolve("report.json").toString)))
     config.excludeRegex.foreach(r => frontendConfig = frontendConfig.withIgnoredFilesRegex(r))
+    val jars = classpathJars(config.classpath)
+    if (jars.nonEmpty) {
+      val updated = withClasspath(frontendConfig, jars)
+      if (updated eq frontendConfig) log(s"--classpath has no effect for $language")
+      else {
+        log(s"resolving library types against ${jars.size} jars")
+        frontendConfig = updated.asInstanceOf[frontend.ConfigType]
+      }
+    }
     val frontendName = frontend.getClass.getSimpleName
     log(s"running $frontendName in-process")
     val result = frontend.createCpg(frontendConfig, report)
@@ -284,8 +337,14 @@ object Pipeline {
         s"language $language needs a Joern distribution: pass --joern-home or set JOERN_HOME"
       )
     }
-    val excludeArgs  = config.excludeRegex.toSeq.flatMap(r => Seq("--exclude-regex", r))
-    val frontendArgs = excludeArgs ++ config.frontendArgs
+    val excludeArgs   = config.excludeRegex.toSeq.flatMap(r => Seq("--exclude-regex", r))
+    val jars          = classpathJars(config.classpath)
+    val classpathArgs = (language, jars.nonEmpty) match {
+      case ("JAVASRC", true) => Seq("--inference-jar-paths", jars.mkString(java.io.File.pathSeparator))
+      case ("KOTLIN", true)  => jars.toSeq.flatMap(jar => Seq("--classpath", jar))
+      case _                 => Nil
+    }
+    val frontendArgs = excludeArgs ++ classpathArgs ++ config.frontendArgs
     val launcher     = frontendLaunchers.get(language).map(Paths.get(home).resolve(_)).filter(Files.isExecutable(_))
     val command      = launcher match {
       case Some(frontend) =>
@@ -317,12 +376,14 @@ object Pipeline {
     val semantics = semanticsFor(config, language)
     log("applying base, control flow, type relations and call graph layers")
     X2Cpg.applyDefaultOverlays(cpg)
-    postProcessingLayer(language).filterNot(l => Overlays.appliedOverlays(cpg).contains(l.overlayName)).foreach {
-      layer =>
+    postProcessingLayer(language)
+      .filter(_ => config.typeRecovery.getOrElse(!ResolvedByDeclaration.contains(language)))
+      .filterNot(l => Overlays.appliedOverlays(cpg).contains(l.overlayName))
+      .foreach { layer =>
         log(s"applying ${layer.overlayName}")
         layer.run(context)
-    }
-    if (config.nameLinking) {
+      }
+    if (config.nameLinking.getOrElse(!ResolvedByDeclaration.contains(language))) {
       log("linking unresolved calls by unique name")
       new CallLinking().run(context)
     }

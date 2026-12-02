@@ -224,8 +224,10 @@ command prints its JSON on stdout and writes it to `--out`; log lines go to stde
 | `--format` | `dot` (default), `graphml`, `graphson`, `neo4jcsv` |
 | `--semantics` | Extra data-flow semantics in Joern's DSL. Repeatable, see [`semantics/`](semantics/README.md) |
 | `--with-dependencies` | Let the frontend see the project's libraries, see below |
+| `--classpath` | Jars to resolve library types against, for JVM languages. Reads jars; never runs a build tool. Repeatable |
 | `--no-dataflow` | Skip the data-flow overlay when you only need structure |
-| `--no-name-linking` | Skip the name-based call linking |
+| `--no-name-linking` / `--name-linking` | Name-based call linking, on by default except for JVM languages |
+| `--no-type-recovery` / `--type-recovery` | The frontend's type-recovery post-processing, same default |
 | `--joern-home` | Joern distribution for the languages that need one (or `$JOERN_HOME`) |
 | `--frontend-arg` | Pass anything else straight to the language frontend. Repeatable |
 | `--max-flows` | `flows`: stop after this many paths and set `truncated` (default 500) |
@@ -297,6 +299,25 @@ Without a project's libraries a frontend only sees stubs. Each frontend has its 
 
 When dependencies are in the CPG, `stats.json` adds a `projectOnly` section with the numbers for
 your own files. Full measurements: [`bench/README.md`](bench/README.md).
+
+### Type information beats inference — `--classpath`
+
+`--with-dependencies` asks the frontend to *fetch* a project's libraries, which means running its
+build tool. `--classpath` is the other half: point at jars that already exist and the frontend
+resolves library types against them, reading nothing else.
+
+It is the single largest lever on graph correctness that this project has measured. Checked against
+a call graph built from compiled bytecode on the OWASP Benchmark, source analysis resolves 48.6% of
+calls to exactly the definition the compiler chose; with the jars available, 96.5%, and no call is
+left without a type at all.
+
+The same measurement is why **name-based call linking and the frontend's type recovery are now off
+by default for JVM languages**. Both guess at calls a frontend could not resolve, and on Java
+neither produced a single exactly-correct edge while between them they misresolved 2571 calls. They
+remain on for the dynamic languages they were designed for, where most calls are unresolvable in
+principle, and `--name-linking` / `--type-recovery` force them back on.
+
+How this is measured, and what it changed: [`bench/callgraph/`](bench/callgraph/README.md).
 
 ### Solidity frontend
 

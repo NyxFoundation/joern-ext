@@ -30,7 +30,9 @@ object Main {
     joernHome: Option[String] = sys.env.get("JOERN_HOME"),
     excludeRegex: Option[String] = None,
     frontendArgs: Seq[String] = Nil,
-    nameLinking: Boolean = true,
+    nameLinking: Option[Boolean] = None,
+    typeRecovery: Option[Boolean] = None,
+    classpath: Seq[String] = Nil,
     tagName: Option[String] = None,
     samples: Int = 3,
     withDependencies: Boolean = false,
@@ -55,8 +57,17 @@ object Main {
       opt[String]("format").action((x, c) => c.copy(format = x)).text("export format: dot|graphml|graphson|neo4jcsv"),
       opt[Unit]("no-dataflow").action((_, c) => c.copy(dataflow = false)).text("skip the data-flow overlay"),
       opt[Unit]("no-name-linking")
-        .action((_, c) => c.copy(nameLinking = false))
+        .action((_, c) => c.copy(nameLinking = Some(false)))
         .text("do not link unresolved calls to the unique project method of the same name (tag CALL_LINKED_BY_NAME)"),
+      opt[Unit]("name-linking")
+        .action((_, c) => c.copy(nameLinking = Some(true)))
+        .text("link unresolved calls by name even for a statically typed language, where it is off by default"),
+      opt[Unit]("no-type-recovery")
+        .action((_, c) => c.copy(typeRecovery = Some(false)))
+        .text("skip the frontend's type-recovery post-processing"),
+      opt[Unit]("type-recovery")
+        .action((_, c) => c.copy(typeRecovery = Some(true)))
+        .text("run the frontend's type-recovery post-processing even where it is off by default"),
       opt[Int]("max-defs")
         .action((x, c) => c.copy(maxNumberOfDefinitions = x))
         .text("max number of definitions per method for the data-flow overlay (default: 4000)")
@@ -74,6 +85,15 @@ object Main {
               .action((x, c) => c.copy(language = x.toUpperCase))
               .text(
                 "SOLIDITY (in-process) or any joern-parse language (needs --joern-home / $JOERN_HOME); default auto"
+              ),
+            opt[String]("classpath")
+              .unbounded()
+              .valueName("<jar|dir>")
+              .action((x, c) => c.copy(classpath = c.classpath :+ x))
+              .text(
+                "jars to resolve library types against, for JVM languages: a jar, a directory searched for jars, " +
+                  "or a classpath string. Unlike --with-dependencies this only reads jars that already exist; " +
+                  "it never runs the project's build tool. May be given several times"
               ),
             opt[String]("joern-home")
               .action((x, c) => c.copy(joernHome = Some(x)))

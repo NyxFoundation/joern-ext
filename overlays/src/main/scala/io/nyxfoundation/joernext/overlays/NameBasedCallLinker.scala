@@ -102,6 +102,32 @@ object NameBasedCallLinker {
         call.methodFullName.contains(Defines.UnresolvedNamespace) ||
         call.methodFullName.contains(Defines.UnresolvedSignature)
     )
+
+  /** Markers a frontend leaves where it had no type at all, as opposed to no overload. */
+  private val NoType =
+    List(
+      Defines.UnresolvedNamespace,
+      Defines.DynamicCallUnknownFullName,
+      Defines.Any,
+      "<operator>",
+      "<member>",
+      "<returnValue>"
+    )
+
+  /** The type that declares the called method, when the frontend resolved it and only failed to choose an overload.
+    *
+    * `javax.servlet.http.HttpServletRequest.getSession:<unresolvedSignature>(0)` is not an unresolved call. The
+    * frontend named the declaring type exactly and gave up only on which `getSession` overload is meant. Linking it by
+    * name replaces a correct answer with a project method that happens to share the name -- measured on the OWASP
+    * Benchmark, that was 619 calls moved off `HttpServletRequest.getSession` onto a project `HibernateUtil.getSession`.
+    * A call that names its type may therefore only be linked within that type, never by name.
+    */
+  def declaringType(call: Call): Option[String] = {
+    val qualified = call.methodFullName.takeWhile(_ != ':')
+    Option
+      .when(qualified.nonEmpty && !NoType.exists(qualified.contains))(qualified.stripSuffix(s".${call.name}"))
+      .filter(t => t.nonEmpty && t != qualified)
+  }
 }
 
 class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
@@ -167,8 +193,13 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
     }
 
     cpg.call.filter(isUnresolved).filterNot(_.name.isEmpty).foreach { call =>
-      byReceiverType(call).filter(compatible(call, _)) match {
-        case method :: _ => link(call, method, ReceiverTag) // closest declaration in the chain first
+      // A call that already names its declaring type is only looking for the right overload within it. The name index
+      // is for calls with no type at all.
+      val named      = declaringType(call)
+      val byDeclared = named.toList.flatMap(methodsOf(_).getOrElse(call.name, Nil))
+      (if (named.isDefined) byDeclared else byReceiverType(call)).filter(compatible(call, _)) match {
+        case method :: _ => link(call, method, ReceiverTag) // closest declaration first
+        case Nil if named.isDefined                  => // the frontend's type stands; do not guess past it
         case Nil if GenericNames.contains(call.name) => // generic names are only linked through the receiver type
         case Nil                                     =>
           byName.get(call.name) match {

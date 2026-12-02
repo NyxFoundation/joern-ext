@@ -48,6 +48,36 @@ class NameBasedCallLinkerTests extends AnyWordSpec with Matchers {
         cpg.call.nameExact("render").tag.size shouldBe 0 // generic name
       }
     }
+
+    "leave a call alone when the frontend named its declaring type and only missed the overload" in {
+      FrontendFixtures.javaCpg(
+        Map(
+          "Store.java" -> """package demo;
+            |public class Store {
+            |  public void open() {}
+            |}
+            |""".stripMargin,
+          "Use.java" -> """package demo;
+            |import com.example.Session;
+            |public class Use {
+            |  void use(Session s) {
+            |    s.open();
+            |  }
+            |}
+            |""".stripMargin
+        )
+      ) { cpg =>
+        // `com.example.Session` is not on the classpath, so the signature is unresolved -- but the
+        // frontend knows exactly which type declares `open`, and `demo.Store.open` is not it. Linking
+        // by name here is how 619 OWASP calls were moved off `HttpServletRequest.getSession` onto a
+        // project `HibernateUtil.getSession`; see bench/callgraph.
+        val before = cpg.call.nameExact("open").methodFullName.l
+        before.head should startWith("com.example.Session.open")
+        new io.joern.joernext.CallLinking().run(new LayerCreatorContext(cpg))
+        cpg.call.nameExact("open").methodFullName.l shouldBe before
+        cpg.call.nameExact("open").tag.size shouldBe 0
+      }
+    }
   }
 }
 
