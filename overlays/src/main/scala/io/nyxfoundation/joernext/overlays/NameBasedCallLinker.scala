@@ -103,16 +103,14 @@ object NameBasedCallLinker {
         call.methodFullName.contains(Defines.UnresolvedSignature)
     )
 
-  /** Markers a frontend leaves where it had no type at all, as opposed to no overload. */
-  private val NoType =
-    List(
-      Defines.UnresolvedNamespace,
-      Defines.DynamicCallUnknownFullName,
-      Defines.Any,
-      "<operator>",
-      "<member>",
-      "<returnValue>"
-    )
+  /** A marker a frontend writes where a type should be.
+    *
+    * Every frontend has its own spelling -- `<unresolvedNamespace>.println`, `ANY.<init>`,
+    * `<operator>.alloc.<init>.setPath`, `time.Now.<ReturnType>.<unknown>.Add` -- and new ones appear with every
+    * frontend, so the test is on the shape rather than on a list: a type name does not contain angle brackets, and one
+    * that does is the receiver EXPRESSION spliced in where the frontend could not name a type.
+    */
+  private val TypeMarker = "<[A-Za-z]".r
 
   /** The type that declares the called method, when the frontend resolved it and only failed to choose an overload.
     *
@@ -125,8 +123,36 @@ object NameBasedCallLinker {
   def declaringType(call: Call): Option[String] = {
     val qualified = call.methodFullName.takeWhile(_ != ':')
     Option
-      .when(qualified.nonEmpty && !NoType.exists(qualified.contains))(qualified.stripSuffix(s".${call.name}"))
-      .filter(t => t.nonEmpty && t != qualified)
+      .when(qualified.nonEmpty && qualified != Defines.Any && TypeMarker.findFirstIn(qualified).isEmpty)(
+        qualified.stripSuffix(s".${call.name}")
+      )
+      .filter(t => t.nonEmpty && t != qualified && t != Defines.Any)
+  }
+
+  /** Calls whose callee the frontend invented: a method named on a type the project declares, which that type does not
+    * have, left as a body-less external stub.
+    *
+    * Go reaches this constantly. A method promoted from an embedded struct is written `p.Data()`, and gosrc2cpg names
+    * it after the receiver's own type -- `BitbucketProvider.Data` -- while the body lives on the embedded
+    * `ProviderData`. The call links to the stub, so the body is never reached and data flowing through a promoted
+    * method is invisible. The same happens to a dot-imported package: `. "github.com/onsi/gomega"` makes `Expect(x)`
+    * read as a function of the importing package.
+    *
+    * Nothing in the CPG says these are unresolved: there is no marker, the name looks ordinary, and a resolution ratio
+    * counts them as resolved. On oauth2-proxy it is 4984 calls -- 473 method calls and 4511 dot-imported functions --
+    * against a reported `callsUnresolved` of 0. `bench/callgraph` is what made them visible.
+    */
+  def invented(cpg: Cpg): Iterator[Call] = {
+    val projectTypes = cpg.typeDecl.filterNot(_.isExternal).fullName.toSet
+    val bodiesByName = cpg.method.filterNot(_.isExternal).name.toSet
+    cpg.call.filterNot(_.name.startsWith("<")).filter { call =>
+      // A body of that name exists somewhere in the project: the call could have reached real code and did not.
+      // Without this the count would include `BenchmarkTest00003.getClass`, where the real target is a JDK method
+      // that has no body either -- named badly, but nothing lost.
+      bodiesByName.contains(call.name) &&
+      declaringType(call).exists(projectTypes.contains) &&
+      cpg.method.fullNameExact(call.methodFullName).forall(_.isExternal)
+    }
   }
 }
 

@@ -98,9 +98,66 @@ The first run was the measurement that justified the third row existing at all.
   unknown, and relinked 619 calls onto a project `HibernateUtil.getSession`. A frontend that named
   the declaring type has resolved the call; only the overload is open.
 
+## Go
+
+`golang.org/x/tools/cmd/callgraph` builds the deterministic side from type-checked SSA.
+
+```sh
+go run golang.org/x/tools/cmd/callgraph@latest -algo=static -test \
+  -format='{{.Caller}}\t{{.Callee}}' ./... \
+  | bench/callgraph/from-go-callgraph.py --module github.com/you/yourmod > cg-go.tsv
+
+joern-ext run -i . --language GOLANG --no-dataflow --exclude-regex '(^|/)vendor/' -o src
+joern --script bench/callgraph/extract.sc --param path=src/cpg.bin --param out=cg-src.tsv
+bench/callgraph/compare.py --heuristic cg-src.tsv --deterministic cg-go.tsv \
+  --only-caller '^(main\.|github\.com/you/yourmod)' \
+  --ignore '<lambda>' --ignore '\$[0-9]+' --ignore '(^|\.)init(#[0-9]+)?$' --ignore '\.<init>$' \
+  --ignore '^(len|cap|append|make|new|copy|delete|panic|recover|print|println|close|min|max|complex|real|imag)$'
+```
+
+`-algo=static` is the conservative choice: it contains only calls a compiler resolved statically, so
+everything in it should be in ours, and interface dispatch — which it omits and the source graph
+has — lands in `extra` rather than being scored as a disagreement. The `--ignore` patterns cover
+what the two sides name so differently that no mapping exists (closures are `<lambda>2` to one and
+`$1` to the other), what only the compiler has (package `init`), and what only the source has (Go
+builtins and composite literals, which are calls in the CPG and nothing in SSA).
+
+oauth2-proxy, 238 files:
+
+| exact | method | conflict | extra | untyped | agreement |
+|---|---|---|---|---|---|
+| 66.7% | 0% | 5.0% | 9.8% | **18.4%** | 0.818 |
+
+Three defects, all upstream in `gosrc2cpg`, none of which any findings count or resolution ratio
+would have shown:
+
+- **Chained calls and field accesses have no type.** The frontend splices the receiver expression
+  into the full name instead: `time.Now.<ReturnType>.<unknown>.Add`,
+  `encoding/base64.RawURLEncoding.<FieldAccess>.<unknown>.DecodeString`. That is the whole 18.4%,
+  and it is the same failure shape javasrc2cpg writes as `<operator>.alloc.<init>.setPath`.
+- **Methods promoted from an embedded struct are named after the wrong type.** `p.Data()` on a
+  `*BitbucketProvider` that embeds `*ProviderData` becomes `BitbucketProvider.Data`, an external
+  stub with no body, while the real method sits in the CPG unreached. Taint through a promoted
+  method is invisible, and Go code embeds constantly.
+- **A dot-imported package is attributed to the importing one.** `. "github.com/onsi/gomega"` makes
+  `Expect(x)` read as a function of the local package.
+
+### A resolution ratio cannot see any of this
+
+`gosrc2cpg` never writes `<unresolvedNamespace>`; it invents a plausible name instead. So
+oauth2-proxy reported `callsUnresolved: 0` and `callNamedRatio: 1.0` while 4984 calls pointed at
+methods that do not exist. `stats.json` now also carries **`callsInventedCallee`** — a callee named
+on a type the project declares, which that type does not have, left as a body-less stub, where the
+project does have a body of that name to reach. It is 415 on oauth2-proxy and 0 on the OWASP
+Benchmark with `--classpath`, which is what the comparison says too.
+
+The same rule catches Java: `BenchmarkTest00003.getClass` names a method on the test class rather
+than on `java.lang.Object` where it is declared. Nothing is lost there, because the real target has
+no body either — which is why the count requires a reachable body to exist.
+
 ## Other languages
 
-Only the JVM languages have a deterministic side today, so only their defaults were changed. The
-same shape works wherever a compiler will emit a resolved graph —
-`golang.org/x/tools/cmd/callgraph` for Go, clang for C, MIR for Rust — and the comparison script is
-language-neutral apart from the normalisation rules, which are named inputs rather than built in.
+The same shape works wherever a compiler will emit a resolved graph — clang for C, MIR for Rust —
+and `compare.py` is language-neutral apart from the normalisation rules, which are named inputs
+rather than built in. Defaults were only changed for the JVM languages, because those are the ones
+a deterministic graph has been measured against.

@@ -30,6 +30,20 @@ Every command writes its JSON to stdout **and** to the output directory. Log lin
 `... flows --cpg /out/cpg.bin | jq .` works. The exit code is 0 on success, 1 on an internal error, 2
 on a bad command line.
 
+### Reading the resolution numbers in `stats.json`
+
+`callNamedRatio` counts calls whose callee the frontend claimed to name, and a frontend can claim
+wrongly. Go never admits an unresolved call: it invents a plausible name, so a CPG can report
+`callsUnresolved: 0` and `callNamedRatio: 1.0` while thousands of calls point at methods that do not
+exist. Read **`callsInventedCallee`** alongside them — callees named on a type the project declares,
+which that type does not have, where a body of that name does exist to be reached. Non-zero means
+calls are landing on stubs instead of code, and data flowing through them is invisible.
+
+`callResolutionRatio` is the one that counts bodies rather than names, so it is the honest number
+for "how much of this program can actually be followed". For JVM languages, `--classpath` is what
+moves it. See [`bench/callgraph/`](../bench/callgraph/README.md) for how both are checked against a
+compiler's own graph.
+
 ## `flows.json`
 
 ```json

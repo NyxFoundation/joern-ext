@@ -56,12 +56,6 @@ DESUGARED = (
     re.compile(r"\.addSuppressed:"),
 )
 
-# A callee the frontend could not attach to any type. `ANY.` and `<operator>.alloc…` are the same
-# failure wearing different names: the first gives up, the second splices the receiver EXPRESSION
-# into the full name (`<operator>.alloc.<init>.setPath`), which never matches anything.
-UNTYPED = re.compile(r"<unresolvedNamespace>|<unknownFullName>|<empty>|^ANY\.|^<operator>\.")
-
-
 def strip_sig(full_name: str) -> str:
     """`pkg.Class.method:void(java.lang.String)` -> `pkg.Class.method`."""
     return full_name.split(":", 1)[0]
@@ -72,6 +66,20 @@ def split_method(full_name: str) -> tuple[str, str]:
     qualified = strip_sig(full_name)
     owner, _, name = qualified.rpartition(".")
     return owner, name
+
+
+# A callee the frontend could not attach to any type. Frontends say so in their own dialects --
+# `<unresolvedNamespace>.println`, `ANY.<init>`, `<operator>.alloc.<init>.setPath`,
+# `time.Now.<ReturnType>.<unknown>.Add` -- but the shape is the same one every time: a marker in
+# angle brackets, or the receiver EXPRESSION spliced into the owner where a type should be. The
+# distinction worth keeping is between that and a real resolution, so the test is on the OWNER: a
+# type name does not contain `<...>`.
+MARKER = re.compile(r"<[A-Za-z]")
+
+
+def is_untyped(callee: str) -> bool:
+    owner, name = split_method(callee)
+    return not name or owner in ("", "ANY") or bool(MARKER.search(owner))
 
 
 def call_key(full_name: str) -> str:
@@ -130,6 +138,23 @@ def main() -> int:
     ap.add_argument("--deterministic", required=True)
     ap.add_argument("--show", type=int, default=10, help="how many differences to print per bucket")
     ap.add_argument(
+        "--only-caller",
+        metavar="REGEX",
+        help="keep only edges whose caller matches. The deterministic side often covers the whole "
+        "dependency tree while the heuristic side has only the project; without this the project's "
+        "graph is scored against everything the compiler compiled",
+    )
+    ap.add_argument(
+        "--ignore",
+        action="append",
+        default=[],
+        metavar="REGEX",
+        help="drop edges whose caller or callee matches, on both sides. For constructs the two sides "
+        "name so differently that no mapping exists -- Go closures are `<lambda>2` to one and `$1` to "
+        "the other -- and for ones only the compiler has, such as package `init`. Repeatable; each "
+        "pattern narrows what the result covers, so state them in the run, not here",
+    )
+    ap.add_argument(
         "--universal-supertype",
         action="append",
         default=[],
@@ -142,6 +167,13 @@ def main() -> int:
     args = ap.parse_args()
 
     heur, det = load(args.heuristic), load(args.deterministic)
+    if args.only_caller:
+        keep = re.compile(args.only_caller)
+        heur = [e for e in heur if keep.search(e[0])]
+        det = [e for e in det if keep.search(e[0])]
+    for pattern in map(re.compile, args.ignore):
+        heur = [e for e in heur if not (pattern.search(e[0]) or pattern.search(e[1]))]
+        det = [e for e in det if not (pattern.search(e[0]) or pattern.search(e[1]))]
     supertypes = load_types(pathlib.Path(args.deterministic + ".types"))
     for t, parents in load_types(pathlib.Path(args.heuristic + ".types")).items():
         supertypes.setdefault(t, set()).update(parents)
@@ -181,7 +213,7 @@ def main() -> int:
     for edge in heur:
         caller, callee = edge
         owner, _ = split_method(callee)
-        if UNTYPED.search(callee):
+        if is_untyped(callee):
             untyped.append(edge)
         elif edge in exact_det:
             exact.append(edge)

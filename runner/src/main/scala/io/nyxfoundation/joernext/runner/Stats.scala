@@ -65,6 +65,9 @@ object Stats {
       cpg.method.fullNameExact(call.methodFullName).filterNot(_.isExternal).nonEmpty ||
       call.callee(NoResolve).exists(m => !m.isExternal) // linked by a CALL edge only (e.g. Joern's NaiveCallLinker)
     }
+    val callIds         = calls.iterator.map(_.id).toSet
+    val inventedCallees =
+      io.nyxfoundation.joernext.overlays.NameBasedCallLinker.invented(cpg).count(c => callIds.contains(c.id))
     val anyTyped     = typedIdentifiers.count(_.typeFullName == Defines.Any)
     val entryReasons = methods.flatMap(_.tag.nameExact(FrameworkModels.TagEntryPoint).value.l)
 
@@ -93,7 +96,11 @@ object Stats {
           .nonEmpty
       ),
       "callsNonOperatorWithCallee" -> callsWithCallee,
-      "callResolutionRatio"        -> ratio(callsWithCallee + builtinCalls, nonOperatorCalls.size),
+      // callees the frontend made up: named on a type the project declares, but only ever a body-less stub. These
+      // look resolved to every ratio above, so a language that fails this way reports a clean CPG -- see
+      // NameBasedCallLinker.invented and bench/callgraph
+      "callsInventedCallee" -> inventedCallees,
+      "callResolutionRatio" -> ratio(callsWithCallee + builtinCalls, nonOperatorCalls.size),
       // calls whose callee is at least known by full name (external library stubs included)
       "callNamedRatio"      -> ratio(nonOperatorCalls.size - unresolvedNonOperator, nonOperatorCalls.size),
       "identifiers"         -> typedIdentifiers.size,
