@@ -17,6 +17,25 @@ twelve languages, and one command that turns source code into a queryable, tagge
 [Install](#install) · [Accuracy](bench/README.md) · [Solidity frontend](docs/solidity2cpg.md) ·
 [Integrating](docs/integration.md)
 
+<br/>
+
+<table>
+  <tr>
+    <td align="center"><a href="docs/examples/java"><img src="docs/assets/flow-java.svg" width="215"/></a><br/><sub><b>Java</b> · Spring → JDBC</sub></td>
+    <td align="center"><a href="docs/examples/solidity"><img src="docs/assets/flow-solidity.svg" width="215"/></a><br/><sub><b>Solidity</b> · public fn → external call</sub></td>
+    <td align="center"><a href="docs/examples/go"><img src="docs/assets/flow-go.svg" width="215"/></a><br/><sub><b>Go</b> · net/http → os/exec</sub></td>
+    <td align="center"><a href="docs/examples/python"><img src="docs/assets/flow-python.svg" width="215"/></a><br/><sub><b>Python</b> · Flask → subprocess</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/examples/javascript"><img src="docs/assets/flow-javascript.svg" width="215"/></a><br/><sub><b>JavaScript</b> · Express → child_process</sub></td>
+    <td align="center"><a href="docs/examples/php"><img src="docs/assets/flow-php.svg" width="215"/></a><br/><sub><b>PHP</b> · superglobal → echo</sub></td>
+    <td align="center"><a href="docs/examples/c"><img src="docs/assets/flow-c.svg" width="215"/></a><br/><sub><b>C</b> · argv → system()</sub></td>
+    <td align="center"><a href="docs/examples/rust"><img src="docs/assets/flow-rust.svg" width="215"/></a><br/><sub><b>Rust</b> · route → Command</sub></td>
+  </tr>
+</table>
+
+<sub>Every path above was found by running this tool over the file it links to. <a href="docs/examples">Regenerate them →</a></sub>
+
 </div>
 
 ---

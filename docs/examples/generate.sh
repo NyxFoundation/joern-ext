@@ -21,4 +21,5 @@ for pair in solidity:SOLIDITY java:JAVASRC go:GOLANG python:PYTHONSRC \
   printf '\n'
   "$HERE/to-mermaid.py" --flows "$OUT/$lang/flows.json"
   printf '\n'
+  "$HERE/to-svg.py" --flows "$OUT/$lang/flows.json" --out "$HERE/../assets/flow-$lang.svg"
 done
