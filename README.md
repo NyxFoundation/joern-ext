@@ -760,6 +760,15 @@ bench/run.sh --with-deps          # with each project's dependencies
 
 Current numbers and what they mean: [`bench/README.md`](bench/README.md).
 
+Findings are the easy half. The call graph under them is measured separately, against one a compiler
+produced — [`bench/callgraph/`](bench/callgraph/README.md) — because a call resolved to the wrong
+definition yields a confident wrong answer and a call not resolved yields silence, and neither shows
+up in a findings count.
+
+Every method that came out of that, **including the two that were measured and thrown away**, is
+written up with its references in
+[`docs/analysis-methods.md`](docs/analysis-methods.md).
+
 ## Project layout
 
 ```
