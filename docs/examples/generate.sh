@@ -17,6 +17,8 @@ for pair in solidity:SOLIDITY java:JAVASRC go:GOLANG python:PYTHONSRC \
   "$RUNNER" run -i "$HERE/$lang" --language "$frontend" -o "$OUT/$lang" >/dev/null
   "$RUNNER" flows --cpg "$OUT/$lang/cpg.bin" --out "$OUT/$lang" >/dev/null
   printf '## %s\n\n' "$lang"
+  "$HERE/to-table.py" --language "$lang" --flows "$OUT/$lang/flows.json" --file "docs/examples/$lang"
+  printf '\n'
   "$HERE/to-mermaid.py" --flows "$OUT/$lang/flows.json"
   printf '\n'
 done

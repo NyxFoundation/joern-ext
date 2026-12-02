@@ -96,35 +96,21 @@ quote the reason instead of a node id.
 
 ## The same question, eight languages
 
-Every diagram below is generated rather than drawn. `docs/examples/generate.sh` runs this tool over
-the file beside it and `docs/examples/to-mermaid.py` prints the path it found: blue is the way in,
-red is where it ends up, and every box between them is a node the analysis walked through. Regenerate
-them and they change with the tool.
+| | Reachable from | What flows | Arrives at |
+|---|---|---|---|
+| [![Java](https://img.shields.io/badge/Java-437291?style=flat-square&logo=openjdk&logoColor=white)](docs/examples/java) | `spring:GET /search` | `HttpServletRequest request` → … → `stmt.execute("SELECT * FROM produ…` | `java:sql:jdbc` |
+| [![Solidity](https://img.shields.io/badge/Solidity-363636?style=flat-square&logo=solidity&logoColor=white)](docs/examples/solidity) | `solidity:public:nonpayable` | `address payable to` → … → `to.call{value: amount}("")` | `solidity:call:external-call` |
+| [![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white)](docs/examples/go) | `go-web:HandleFunc /ping` | `r.URL.Query()` → … → `w.Write(out)` | `go:xss:template` |
+| [![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](docs/examples/python) | `flask:POST /convert` | `request.form` → … → `subprocess.check_output("convert …` | `python:command:subprocess` |
+| [![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)](docs/examples/javascript) | `express:GET /lookup` | `req` → … → `exec('whois ' + domain, (err, std…` | `javascript:command:child_process` |
+| [![PHP](https://img.shields.io/badge/PHP-777BB4?style=flat-square&logo=php&logoColor=white)](docs/examples/php) | `php:script $_GET` | `$_GET["page"]` → … → `echo render($page)` | `php:xss:output` |
+| [![C](https://img.shields.io/badge/C-A8B9CC?style=flat-square&logo=c&logoColor=black)](docs/examples/c) | `c:entry:main` | `char **argv` → … → `system(cmd)` | `c:command:exec` |
+| [![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)](docs/examples/rust) | `rust-web:GET /archive/{name}` | `name: String` → … → `Command::new("sh") .arg("-c") .ar…` | `rust:command:process` |
 
-**Java — Spring** — a request parameter concatenated into SQL ([`docs/examples/java/Search.java`](docs/examples/java/Search.java)):
-
-```java
-package demo;
-
-import java.sql.Connection;
-import java.sql.Statement;
-import javax.servlet.http.HttpServletRequest;
-import org.springframework.web.bind.annotation.*;
-
-@RestController
-public class Search {
-
-    private Connection db;
-
-    @GetMapping("/search")
-    public void search(HttpServletRequest request) throws Exception {
-        String term = request.getParameter("q");
-        String where = " WHERE name LIKE '" + term + "'";
-        Statement stmt = db.createStatement();
-        stmt.execute("SELECT * FROM products" + where);
-    }
-}
-```
+No row there is written by hand: `docs/examples/generate.sh` runs this tool over the file each row
+links to and prints what came back. And the middle column is a path through the graph, not a
+summary of one — here is the Java row drawn out, blue for the way in, red for where it ends up, and
+every box between them a node the analysis walked through.
 
 ```mermaid
 flowchart TD
@@ -152,7 +138,7 @@ flowchart TD
 ```
 
 <details>
-<summary><b>Solidity</b> — a public function that sends ether before it settles the balance</summary>
+<summary><b>Solidity</b> — ether sent before the balance settles</summary>
 
 [`docs/examples/solidity/Vault.sol`](docs/examples/solidity/Vault.sol)
 
@@ -193,7 +179,7 @@ flowchart TD
 </details>
 
 <details>
-<summary><b>Go — net/http</b> — a query parameter into a shell command, and its output back into the response</summary>
+<summary><b>Go</b> — a query parameter into a shell command</summary>
 
 [`docs/examples/go/main.go`](docs/examples/go/main.go)
 
@@ -247,7 +233,7 @@ flowchart TD
 </details>
 
 <details>
-<summary><b>Python — Flask</b> — a form field into a shell command</summary>
+<summary><b>Python</b> — a form field into a shell command</summary>
 
 [`docs/examples/python/app.py`](docs/examples/python/app.py)
 
@@ -286,7 +272,7 @@ flowchart TD
 </details>
 
 <details>
-<summary><b>JavaScript — Express</b> — a query parameter into a shell command</summary>
+<summary><b>JavaScript</b> — a query parameter into a shell command</summary>
 
 [`docs/examples/javascript/app.js`](docs/examples/javascript/app.js)
 
