@@ -124,9 +124,18 @@ builtins and composite literals, which are calls in the CPG and nothing in SSA).
 
 oauth2-proxy, 238 files:
 
-| exact | method | conflict | extra | untyped | agreement |
-|---|---|---|---|---|---|
-| 66.7% | 0% | 5.0% | 9.8% | **18.4%** | 0.818 |
+| | exact | conflict | extra | untyped | agreement | coverage |
+|---|---|---|---|---|---|---|
+| as measured first | 66.7% | 5.0% | 9.8% | **18.4%** | 0.818 | 0.756 |
+| with the bundled standard-library stubs | 70.8% | 5.0% | 10.2% | 14.0% | 0.823 | 0.801 |
+| with `--types` for the dependency closure | **72.9%** | 5.1% | 12.4% | **9.7%** | 0.807 | **0.823** |
+
+The untyped calls halved and `conflict` did not move: nothing newly resolved contradicts the
+compiler. `extra` grew because `-algo=static` has no dynamic dispatch, and most of what the stubs
+newly resolve is a method on an interface — including oauth2-proxy's own fluent `requests.Builder`,
+whose signatures `gosrc2cpg` does not record but whose declarations the generator reads straight
+from the source. Agreement dips slightly for the same reason, which is a limit of the oracle rather
+than of the graph. See `types/README.md`.
 
 Three defects, all upstream in `gosrc2cpg`, none of which any findings count or resolution ratio
 would have shown:
@@ -135,6 +144,8 @@ would have shown:
   into the full name instead: `time.Now.<ReturnType>.<unknown>.Add`,
   `encoding/base64.RawURLEncoding.<FieldAccess>.<unknown>.DecodeString`. That is the whole 18.4%,
   and it is the same failure shape javasrc2cpg writes as `<operator>.alloc.<init>.setPath`.
+  **Not one of those chains could have been typed from the project's own declarations** — every one
+  runs through a library — so this is answered by supplying declarations, not by inferring harder.
 - **Methods promoted from an embedded struct are named after the wrong type.** `p.Data()` on a
   `*BitbucketProvider` that embeds `*ProviderData` becomes `BitbucketProvider.Data`, an external
   stub with no body, while the real method sits in the CPG unreached. Taint through a promoted
@@ -233,9 +244,23 @@ never instantiated.
 | Java, no classpath | javac bytecode | 48.6% | 2.3% | 23.1% | 0.970 | 0.713 |
 | C | clang `-O0` IR | 35.6% | 0 | 0% | 0.970 | 0.944 |
 | Rust, intra-crate | rustc IR | 50.0% | 0 | 0% | — | 0.993 |
-| Go | `x/tools` static | 66.7% | 5.0% | **18.4%** | 0.818 | 0.756 |
+| Go, stubs + `--types` | `x/tools` static | 72.9% | 5.1% | 9.7% | 0.807 | 0.823 |
+| Go, as first measured | `x/tools` static | 66.7% | 5.0% | 18.4% | 0.818 | 0.756 |
 
-Read down the `conflict` column: three of the four never resolve a call to the wrong definition. The
-work left is not accuracy of resolution, it is **reach** — the calls where a frontend has no type at
-all (Go), or where the thing called has no body to reach (C macros, Go's promoted methods). Those
-are what the passes in `overlays/` are for, and what the next rows of this table should move.
+Read down the `conflict` column: three of the four never resolve a call to the wrong definition, and
+Go's 5% is two known causes rather than general unreliability (promoted methods of `testing.T`
+named at the method set rather than the declaring type, and dot-imported packages attributed to the
+importing one). The work left is not accuracy of resolution, it is **reach**.
+
+Every time reach has improved, the cause has been the same, and it has never been a cleverer
+inference:
+
+| language | what was missing | what supplied it | untyped before → after |
+|---|---|---|---|
+| Java | the JDK and the project's jars | `--classpath` | 23.1% → 0% |
+| Go | the standard library | bundled stubs, `types/` | 18.4% → 14.0% |
+| Go | the dependency closure | `--types` with generated stubs | 14.0% → 9.7% |
+
+What is left is where no declaration exists to supply: C's macros, which have no declaration because
+the preprocessor never ran, and Go's `<unknown>.<jwt>` import aliases, which the frontend does not
+resolve to a package at all.

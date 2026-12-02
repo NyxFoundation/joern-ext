@@ -225,6 +225,7 @@ command prints its JSON on stdout and writes it to `--out`; log lines go to stde
 | `--semantics` | Extra data-flow semantics in Joern's DSL. Repeatable, see [`semantics/`](semantics/README.md) |
 | `--with-dependencies` | Let the frontend see the project's libraries, see below |
 | `--classpath` | Jars to resolve library types against, for JVM languages. Reads jars; never runs a build tool. Repeatable |
+| `--types` | Extra type stubs for libraries the frontend cannot see, see [`types/`](types/README.md). Repeatable |
 | `--no-dataflow` | Skip the data-flow overlay when you only need structure |
 | `--no-name-linking` / `--name-linking` | Name-based call linking, on by default except for JVM languages |
 | `--no-type-recovery` / `--type-recovery` | The frontend's type-recovery post-processing, same default |
@@ -318,6 +319,26 @@ remain on for the dynamic languages they were designed for, where most calls are
 principle, and `--name-linking` / `--type-recovery` force them back on.
 
 How this is measured, and what it changed: [`bench/callgraph/`](bench/callgraph/README.md).
+
+### The same hole, for languages with no classpath — `types/`
+
+A frontend resolves a call from the receiver's type, and knows the type only if it has seen the
+declaration. Java has the JDK through its symbol solver and the rest through `--classpath`. Go has
+neither, so every chain that runs through the standard library loses everything after the first
+link: `r.URL.Query().Get("q")` becomes `net/http.Request.URL.<FieldAccess>.<unknown>.Query`, a
+receiver expression written where a type belongs.
+
+On oauth2-proxy that was 18.4% of all calls, and **not one of them was a chain the project's own
+declarations could have typed**. Inference cannot close that gap; the information is not in the
+graph.
+
+[`types/`](types/README.md) carries generated declarations for the Go standard library — 17431 of
+them, read out of the toolchain, not written by hand — and the resolver unifies a receiver's
+candidate types against them. It never guesses: a call is resolved only when exactly one candidate
+has a member of that name, which is also what tells apart the halves of `file, err :=
+os.CreateTemp(...)`. `--types` adds stubs you generate for your own dependencies, the way
+`--classpath` adds jars. Together they halved the untyped calls and moved no call onto a definition
+the compiler disagrees with.
 
 ### Solidity frontend
 

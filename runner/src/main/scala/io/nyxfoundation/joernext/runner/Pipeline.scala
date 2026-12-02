@@ -28,6 +28,7 @@ import io.shiftleft.semanticcpg.layers.LayerCreator
 import io.joern.x2cpg.layers.*
 import io.joern.x2cpg.report.{ReportMode, RunStatus, ScanReport}
 import io.joern.joernext.{CallLinking, FrameworkModels}
+import io.nyxfoundation.joernext.overlays.{TypeStubResolutionPass, TypeStubs}
 import io.shiftleft.codepropertygraph.generated.Cpg
 import io.shiftleft.semanticcpg.layers.LayerCreatorContext
 import io.shiftleft.semanticcpg.utils.ExternalCommand
@@ -383,6 +384,16 @@ object Pipeline {
         log(s"applying ${layer.overlayName}")
         layer.run(context)
       }
+    if (config.typeStubs) {
+      // a stub the user generated for their own dependencies wins over the bundled standard library
+      val stubs = config.typeStubFiles.foldLeft(TypeStubs.load(language)) { (table, path) =>
+        table ++ Using.resource(Source.fromFile(path, "UTF-8"))(TypeStubs.parse)
+      }
+      if (stubs.nonEmpty) {
+        log(s"resolving calls through ${stubs.size} $language declarations")
+        new TypeStubResolutionPass(cpg, stubs).createAndApply()
+      }
+    }
     if (config.nameLinking.getOrElse(!ResolvedByDeclaration.contains(language))) {
       log("linking unresolved calls by unique name")
       new CallLinking().run(context)

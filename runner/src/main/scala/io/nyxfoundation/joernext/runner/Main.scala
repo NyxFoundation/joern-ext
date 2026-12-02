@@ -32,6 +32,8 @@ object Main {
     frontendArgs: Seq[String] = Nil,
     nameLinking: Option[Boolean] = None,
     typeRecovery: Option[Boolean] = None,
+    typeStubs: Boolean = true,
+    typeStubFiles: Seq[String] = Nil,
     classpath: Seq[String] = Nil,
     tagName: Option[String] = None,
     samples: Int = 3,
@@ -65,6 +67,9 @@ object Main {
       opt[Unit]("no-type-recovery")
         .action((_, c) => c.copy(typeRecovery = Some(false)))
         .text("skip the frontend's type-recovery post-processing"),
+      opt[Unit]("no-type-stubs")
+        .action((_, c) => c.copy(typeStubs = false))
+        .text("do not resolve calls through the bundled standard-library declarations (see types/README.md)"),
       opt[Unit]("type-recovery")
         .action((_, c) => c.copy(typeRecovery = Some(true)))
         .text("run the frontend's type-recovery post-processing even where it is off by default"),
@@ -85,6 +90,15 @@ object Main {
               .action((x, c) => c.copy(language = x.toUpperCase))
               .text(
                 "SOLIDITY (in-process) or any joern-parse language (needs --joern-home / $JOERN_HOME); default auto"
+              ),
+            opt[String]("types")
+              .unbounded()
+              .valueName("<file>")
+              .action((x, c) => c.copy(typeStubFiles = c.typeStubFiles :+ x))
+              .text(
+                "extra type stubs, for libraries the frontend cannot see. Generate them with " +
+                  "types/gen (see types/README.md); the bundled standard-library stubs are used either way. " +
+                  "May be given several times"
               ),
             opt[String]("classpath")
               .unbounded()

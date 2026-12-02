@@ -2,6 +2,9 @@ name := "joern-ext-overlays"
 
 enablePlugins(JavaAppPackaging)
 
+// the generated type stubs are read from the classpath (types/<lang>.types), see types/README.md
+Compile / unmanagedResourceDirectories += (ThisBuild / baseDirectory).value / "types-resources"
+
 libraryDependencies ++= Seq(
   "io.joern"      %% "x2cpg"             % Versions.joern,
   "io.joern"      %% "dataflowengineoss" % Versions.joern,

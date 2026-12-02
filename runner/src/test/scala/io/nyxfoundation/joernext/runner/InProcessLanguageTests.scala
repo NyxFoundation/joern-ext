@@ -1,6 +1,7 @@
 package io.nyxfoundation.joernext.runner
 
 import io.shiftleft.codepropertygraph.generated.Cpg
+import io.nyxfoundation.joernext.overlays.TypeStubResolution
 import io.shiftleft.semanticcpg.language.*
 import io.joern.joerncli.CpgBasedTool
 import org.scalatest.matchers.should.Matchers
@@ -217,6 +218,39 @@ class InProcessLanguageTests extends AnyWordSpec with Matchers {
         cpg.call.nameExact("Command").where(_.tag.nameExact("SINK")).size shouldBe 1
         // r.URL.Query() is a request read, not a database call: the Go sql rule excludes it by receiver
         cpg.call.code(".*URL.Query.*").where(_.tag.nameExact("SINK")).size shouldBe 0
+        // The second and third links of `r.URL.Query().Get("cmd")` are only resolvable against the standard
+        // library's own declarations; without them gosrc2cpg writes the receiver expression where a type belongs.
+        cpg.call.nameExact("Query").methodFullName.l shouldBe List("net/url.URL.Query")
+        cpg.call.nameExact("Get").methodFullName.l shouldBe List("net/url.Values.Get")
+        cpg.call.nameExact("Get").tag.nameExact(TypeStubResolution.Tag).size shouldBe 1
+      }
+    }
+
+    "pick the right half of a two-value return, and leave the call alone when nothing fits" in {
+      build(
+        "GOLANG",
+        Map(
+          "go.mod"  -> "module example.com/demo\n\ngo 1.21\n",
+          "main.go" -> """package main
+            |
+            |import "os"
+            |
+            |func name() string {
+            |  f, err := os.CreateTemp("", "x")
+            |  if err != nil {
+            |    return err.Error()
+            |  }
+            |  return f.Name()
+            |}
+            |""".stripMargin
+        )
+      ) { cpg =>
+        // `f` and `err` carry the same unknown type, so the halves of `(*os.File, error)` are told apart by which
+        // one has the member being called: only *os.File has `Name`.
+        cpg.call.nameExact("Name").methodFullName.l shouldBe List("os.File.Name")
+        // `error` is a builtin, declared in no package and so in no stub table. Nothing fits, and the resolver
+        // leaves the call as the frontend left it rather than picking the other half.
+        cpg.call.nameExact("Error").tag.nameExact(TypeStubResolution.Tag).size shouldBe 0
       }
     }
   }
