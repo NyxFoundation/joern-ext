@@ -46,6 +46,10 @@ compiler's own graph.
 
 ## `flows.json`
 
+Each finding carries an `entryPoint`: the route or handler that makes it reachable from outside, or
+an empty list when the flow is internal to the program. That is the difference between "this code
+can be reached by anyone" and "this code can be reached", and it is worth reading before the rest.
+
 ```json
 {
   "language": "PHP",

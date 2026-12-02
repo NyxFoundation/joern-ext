@@ -94,6 +94,389 @@ The same two tag names work across all twelve languages. Tag values say *why*
 (`solidity:public:payable`, `spring:GET /users/{id}`, `python:command:subprocess`), so a report can
 quote the reason instead of a node id.
 
+## The same question, eight languages
+
+Every diagram below is generated rather than drawn. `docs/examples/generate.sh` runs this tool over
+the file beside it and `docs/examples/to-mermaid.py` prints the path it found: blue is the way in,
+red is where it ends up, and every box between them is a node the analysis walked through. Regenerate
+them and they change with the tool.
+
+**Java — Spring** — a request parameter concatenated into SQL ([`docs/examples/java/Search.java`](docs/examples/java/Search.java)):
+
+```java
+package demo;
+
+import java.sql.Connection;
+import java.sql.Statement;
+import javax.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+public class Search {
+
+    private Connection db;
+
+    @GetMapping("/search")
+    public void search(HttpServletRequest request) throws Exception {
+        String term = request.getParameter("q");
+        String where = " WHERE name LIKE '" + term + "'";
+        Statement stmt = db.createStatement();
+        stmt.execute("SELECT * FROM products" + where);
+    }
+}
+```
+
+```mermaid
+flowchart TD
+    EP(["🌐 spring:GET /search"]):::entry
+    N0["HttpServletRequest request<br/><small>Search.java:14</small>"]:::entry
+    EP --> N0
+    N1["request<br/><small>Search.java:15</small>"]:::step
+    N0 --> N1
+    N2["getParameter(#quot;q#quot;)<br/><small>Search.java:15</small>"]:::step
+    N1 --> N2
+    N3["term<br/><small>Search.java:15</small>"]:::step
+    N2 --> N3
+    N4["#quot; WHERE name LIKE '#quot; + term + #quot;'#quot;<br/><small>Search.java:16</small>"]:::step
+    N3 --> N4
+    N5["where<br/><small>Search.java:16</small>"]:::step
+    N4 --> N5
+    N6["#quot;SELECT * FROM products#quot; + where<br/><small>Search.java:18</small>"]:::step
+    N5 --> N6
+    SINK["💥 stmt.execute(#quot;SELECT * FROM products#quot; + where)<br/><small>Search.java:18 · java:sql:jdbc</small>"]:::sink
+    N6 --> SINK
+    classDef entry fill:#1f6feb,stroke:#1f6feb,color:#fff
+    classDef source fill:#9e6a03,stroke:#9e6a03,color:#fff
+    classDef step fill:#30363d,stroke:#484f58,color:#e6edf3
+    classDef sink fill:#da3633,stroke:#da3633,color:#fff
+```
+
+<details>
+<summary><b>Solidity</b> — a public function that sends ether before it settles the balance</summary>
+
+[`docs/examples/solidity/Vault.sol`](docs/examples/solidity/Vault.sol)
+
+```solidity
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract Vault {
+    mapping(address => uint256) public balances;
+
+    function deposit() external payable {
+        balances[msg.sender] += msg.value;
+    }
+
+    function withdraw(address payable to, uint256 amount) external {
+        require(balances[msg.sender] >= amount, "insufficient");
+        to.call{value: amount}("");
+        balances[msg.sender] -= amount;
+    }
+}
+```
+
+```mermaid
+flowchart TD
+    EP(["🌐 solidity:public:nonpayable"]):::entry
+    N0["address payable to<br/><small>Vault.sol:11</small>"]:::entry
+    EP --> N0
+    N1["to<br/><small>Vault.sol:13</small>"]:::step
+    N0 --> N1
+    SINK["💥 to.call{value: amount}(#quot;#quot;)<br/><small>Vault.sol:13 · solidity:call:external-call</small>"]:::sink
+    N1 --> SINK
+    classDef entry fill:#1f6feb,stroke:#1f6feb,color:#fff
+    classDef source fill:#9e6a03,stroke:#9e6a03,color:#fff
+    classDef step fill:#30363d,stroke:#484f58,color:#e6edf3
+    classDef sink fill:#da3633,stroke:#da3633,color:#fff
+```
+
+</details>
+
+<details>
+<summary><b>Go — net/http</b> — a query parameter into a shell command, and its output back into the response</summary>
+
+[`docs/examples/go/main.go`](docs/examples/go/main.go)
+
+```go
+package main
+
+import (
+	"net/http"
+	"os/exec"
+)
+
+func ping(w http.ResponseWriter, r *http.Request) {
+	host := r.URL.Query().Get("host")
+	out, _ := exec.Command("sh", "-c", "ping -c1 "+host).Output()
+	w.Write(out)
+}
+
+func main() {
+	http.HandleFunc("/ping", ping)
+	http.ListenAndServe(":8080", nil)
+}
+```
+
+```mermaid
+flowchart TD
+    EP(["🌐 go-web:HandleFunc /ping"]):::entry
+    N0["r.URL.Query()<br/><small>main.go:9</small><br/><small>go:request:net/http</small>"]:::source
+    EP --> N0
+    N1["r.URL.Query().Get(#quot;host#quot;)<br/><small>main.go:9</small>"]:::step
+    N0 --> N1
+    N2["host<br/><small>main.go:9</small>"]:::step
+    N1 --> N2
+    N3["#quot;ping -c1 #quot;+host<br/><small>main.go:10</small>"]:::step
+    N2 --> N3
+    N4["exec.Command(#quot;sh#quot;, #quot;-c#quot;, #quot;ping -c1 #quot;+host)<br/><small>main.go:10</small>"]:::step
+    N3 --> N4
+    N5["exec.Command(#quot;sh#quot;, #quot;-c#quot;, #quot;ping -c1 #quot;+host).Ou…<br/><small>main.go:10</small>"]:::step
+    N4 --> N5
+    N6["out<br/><small>main.go:10</small>"]:::step
+    N5 --> N6
+    N7["out<br/><small>main.go:11</small>"]:::step
+    N6 --> N7
+    SINK["💥 w.Write(out)<br/><small>main.go:11 · go:xss:template</small>"]:::sink
+    N7 --> SINK
+    classDef entry fill:#1f6feb,stroke:#1f6feb,color:#fff
+    classDef source fill:#9e6a03,stroke:#9e6a03,color:#fff
+    classDef step fill:#30363d,stroke:#484f58,color:#e6edf3
+    classDef sink fill:#da3633,stroke:#da3633,color:#fff
+```
+
+</details>
+
+<details>
+<summary><b>Python — Flask</b> — a form field into a shell command</summary>
+
+[`docs/examples/python/app.py`](docs/examples/python/app.py)
+
+```python
+import subprocess
+from flask import Flask, request
+
+app = Flask(__name__)
+
+
+@app.route("/convert", methods=["POST"])
+def convert():
+    name = request.form["filename"]
+    return subprocess.check_output("convert " + name + " out.png", shell=True)
+```
+
+```mermaid
+flowchart TD
+    EP(["🌐 flask:POST /convert"]):::entry
+    N0["request.form<br/><small>app.py:9</small><br/><small>python:request:request</small>"]:::source
+    EP --> N0
+    N1["request.form[#quot;filename#quot;]<br/><small>app.py:9</small>"]:::step
+    N0 --> N1
+    N2["name<br/><small>app.py:9</small>"]:::step
+    N1 --> N2
+    N3["#quot;convert #quot; + name + #quot; out.png#quot;<br/><small>app.py:10</small>"]:::step
+    N2 --> N3
+    SINK["💥 subprocess.check_output(#quot;convert #quot; + name + #quot;…<br/><small>app.py:10 · python:command:subprocess</small>"]:::sink
+    N3 --> SINK
+    classDef entry fill:#1f6feb,stroke:#1f6feb,color:#fff
+    classDef source fill:#9e6a03,stroke:#9e6a03,color:#fff
+    classDef step fill:#30363d,stroke:#484f58,color:#e6edf3
+    classDef sink fill:#da3633,stroke:#da3633,color:#fff
+```
+
+</details>
+
+<details>
+<summary><b>JavaScript — Express</b> — a query parameter into a shell command</summary>
+
+[`docs/examples/javascript/app.js`](docs/examples/javascript/app.js)
+
+```javascript
+const express = require('express');
+const { exec } = require('child_process');
+
+const app = express();
+
+app.get('/lookup', (req, res) => {
+  const domain = req.query.domain;
+  exec('whois ' + domain, (err, stdout) => res.send(stdout));
+});
+
+app.listen(3000);
+```
+
+```mermaid
+flowchart TD
+    EP(["🌐 express:GET /lookup"]):::entry
+    N0["req<br/><small>app.js:6</small>"]:::entry
+    EP --> N0
+    N1["req.query<br/><small>app.js:7</small>"]:::step
+    N0 --> N1
+    N2["req.query.domain<br/><small>app.js:7</small>"]:::step
+    N1 --> N2
+    N3["domain<br/><small>app.js:7</small>"]:::step
+    N2 --> N3
+    N4["'whois ' + domain<br/><small>app.js:8</small>"]:::step
+    N3 --> N4
+    N5["this<br/><small>app.js:8</small>"]:::step
+    N4 --> N5
+    SINK["💥 exec('whois ' + domain, (err, stdout) =&gt; res.…<br/><small>app.js:8 · javascript:command:child_process</small>"]:::sink
+    N5 --> SINK
+    classDef entry fill:#1f6feb,stroke:#1f6feb,color:#fff
+    classDef source fill:#9e6a03,stroke:#9e6a03,color:#fff
+    classDef step fill:#30363d,stroke:#484f58,color:#e6edf3
+    classDef sink fill:#da3633,stroke:#da3633,color:#fff
+```
+
+</details>
+
+<details>
+<summary><b>PHP</b> — a superglobal reaching output</summary>
+
+[`docs/examples/php/index.php`](docs/examples/php/index.php)
+
+```php
+<?php
+
+function render(string $template): string
+{
+    return file_get_contents(__DIR__ . '/views/' . $template);
+}
+
+$page = $_GET['page'];
+echo render($page);
+```
+
+```mermaid
+flowchart TD
+    EP(["🌐 php:script $_GET"]):::entry
+    N0["$_GET[#quot;page#quot;]<br/><small>index.php:8</small><br/><small>php:request:superglobal</small>"]:::source
+    EP --> N0
+    N1["$page<br/><small>index.php:8</small>"]:::step
+    N0 --> N1
+    N2["$page<br/><small>index.php:9</small>"]:::step
+    N1 --> N2
+    N3["$template<br/><small>index.php:3</small>"]:::step
+    N2 --> N3
+    N4["$template<br/><small>index.php:5</small>"]:::step
+    N3 --> N4
+    N5["__DIR__ . #quot;/views/#quot;<br/><small>index.php:5</small>"]:::step
+    N4 --> N5
+    N6["__DIR__ . #quot;/views/#quot; . $template<br/><small>index.php:5</small>"]:::step
+    N5 --> N6
+    N7["file_get_contents(__DIR__ . #quot;/views/#quot; . $temp…<br/><small>index.php:5</small>"]:::step
+    N6 --> N7
+    N8["return file_get_contents(__DIR__ . #quot;/views/#quot; …<br/><small>index.php:5</small>"]:::step
+    N7 --> N8
+    N9["RET<br/><small>index.php:3</small>"]:::step
+    N8 --> N9
+    N10["render($page)<br/><small>index.php:9</small>"]:::step
+    N9 --> N10
+    SINK["💥 echo render($page)<br/><small>index.php:9 · php:xss:output</small>"]:::sink
+    N10 --> SINK
+    classDef entry fill:#1f6feb,stroke:#1f6feb,color:#fff
+    classDef source fill:#9e6a03,stroke:#9e6a03,color:#fff
+    classDef step fill:#30363d,stroke:#484f58,color:#e6edf3
+    classDef sink fill:#da3633,stroke:#da3633,color:#fff
+```
+
+</details>
+
+<details>
+<summary><b>C</b> — argv through two frames into system()</summary>
+
+[`docs/examples/c/server.c`](docs/examples/c/server.c)
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static void handle(const char *name) {
+    char cmd[256];
+    strcpy(cmd, "ls -l ");
+    strcat(cmd, name);
+    system(cmd);
+}
+
+int main(int argc, char **argv) {
+    if (argc > 1) handle(argv[1]);
+    return 0;
+}
+```
+
+```mermaid
+flowchart TD
+    EP(["🌐 c:entry:main"]):::entry
+    N0["char **argv<br/><small>server.c:12</small>"]:::entry
+    EP --> N0
+    N1["argv[1]<br/><small>server.c:13</small>"]:::step
+    N0 --> N1
+    N2["const char *name<br/><small>server.c:5</small>"]:::step
+    N1 --> N2
+    N3["name<br/><small>server.c:8</small>"]:::step
+    N2 --> N3
+    N4["cmd<br/><small>server.c:8</small>"]:::step
+    N3 --> N4
+    N5["cmd<br/><small>server.c:9</small>"]:::step
+    N4 --> N5
+    SINK["💥 system(cmd)<br/><small>server.c:9 · c:command:exec</small>"]:::sink
+    N5 --> SINK
+    classDef entry fill:#1f6feb,stroke:#1f6feb,color:#fff
+    classDef source fill:#9e6a03,stroke:#9e6a03,color:#fff
+    classDef step fill:#30363d,stroke:#484f58,color:#e6edf3
+    classDef sink fill:#da3633,stroke:#da3633,color:#fff
+```
+
+</details>
+
+<details>
+<summary><b>Rust</b> — a route parameter into a shell command</summary>
+
+[`docs/examples/rust/src/main.rs`](docs/examples/rust/src/main.rs)
+
+```rust
+use std::process::Command;
+
+#[get("/archive/{name}")]
+fn archive(name: String) -> String {
+    let out = Command::new("sh")
+        .arg("-c")
+        .arg(format!("tar czf /tmp/out.tgz {}", name))
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout).to_string()
+}
+
+fn main() {}
+```
+
+```mermaid
+flowchart TD
+    EP(["🌐 rust-web:GET /archive/{name}"]):::entry
+    N0["name: String<br/><small>src/main.rs:4</small>"]:::entry
+    EP --> N0
+    N1["name<br/><small>src/main.rs:7</small>"]:::step
+    N0 --> N1
+    N2["name<br/><small>src/main.rs:7</small>"]:::step
+    N1 --> N2
+    N3["builtin #format_args(#quot;tar czf /tmp/out.tgz {}…<br/><small>src/main.rs:7</small>"]:::step
+    N2 --> N3
+    N4["alloc::fmt::format(alloc::__export::format_ar…<br/><small>src/main.rs:7</small>"]:::step
+    N3 --> N4
+    N5["&lt;empty&gt;<br/><small>src/main.rs:7</small>"]:::step
+    N4 --> N5
+    N6["alloc::__export::must_use({ alloc::fmt::forma…<br/><small>src/main.rs:7</small>"]:::step
+    N5 --> N6
+    SINK["💥 Command::new(#quot;sh#quot;) .arg(#quot;-c#quot;) .arg(format!(#quot;t…<br/><small>src/main.rs:5 · rust:command:process</small>"]:::sink
+    N6 --> SINK
+    classDef entry fill:#1f6feb,stroke:#1f6feb,color:#fff
+    classDef source fill:#9e6a03,stroke:#9e6a03,color:#fff
+    classDef step fill:#30363d,stroke:#484f58,color:#e6edf3
+    classDef sink fill:#da3633,stroke:#da3633,color:#fff
+```
+
+</details>
+
 ## Languages
 
 | Language | Frontend | How it runs | Entry points | Sources & sinks |

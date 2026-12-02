@@ -169,6 +169,9 @@ object PythonWebModel extends FrameworkModel {
 
   private val DecoratorPattern = """^([\w.]+)\.(route|get|post|put|patch|delete|head|options|api_route|websocket)\(""".r
   private val PathPattern      = """\(\s*["']([^"']*)["']""".r
+  // `@app.route("/x", methods=["POST", "PUT"])`: the decorator's name says nothing about the verb, the keyword does
+  private val MethodsPattern   = """methods\s*=\s*[\[(]([^\])]*)[\])]""".r
+  private val VerbPattern      = """["'](\w+)["']""".r
   private val ClassViewMethods = Set("get", "post", "put", "patch", "delete", "head", "options", "dispatch")
   private val ViewSetActions   = Set("list", "retrieve", "create", "update", "partial_update", "destroy")
 
@@ -179,7 +182,14 @@ object PythonWebModel extends FrameworkModel {
       val code = call.code
       DecoratorPattern.findFirstMatchIn(code) match {
         case Some(m) =>
-          val verb = m.group(2) match { case "route" | "api_route" => "ANY"; case v => v.toUpperCase }
+          val declared = MethodsPattern
+            .findFirstMatchIn(code)
+            .map(found => VerbPattern.findAllMatchIn(found.group(1)).map(_.group(1).toUpperCase).mkString("|"))
+            .filter(_.nonEmpty)
+          val verb = m.group(2) match {
+            case "route" | "api_route" => declared.getOrElse("ANY")
+            case v                     => v.toUpperCase
+          }
           val path = PathPattern.findFirstMatchIn(code).map(_.group(1)).getOrElse("")
           ModelSupport.handlers(cpg, call, 1).map(h => (h, s"flask:$verb $path"))
         case None if code.startsWith("api_view(") =>

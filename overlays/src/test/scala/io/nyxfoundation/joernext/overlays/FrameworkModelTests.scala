@@ -66,6 +66,9 @@ class FrameworkModelTests extends AnyWordSpec with Matchers {
             |@app.post("/x")
             |def postx():
             |    return "x"
+            |@app.route("/upload", methods=["POST", "PUT"])
+            |def upload():
+            |    return "up"
             |def helper():
             |    pass
             |""".stripMargin,
@@ -89,7 +92,10 @@ class FrameworkModelTests extends AnyWordSpec with Matchers {
           ("a_view", "django:a/"),
           ("get", "django:b/ BView.get"),
           ("index", "flask:ANY /"),
-          ("postx", "flask:POST /x")
+          ("postx", "flask:POST /x"),
+          // `route` says nothing about the verb; `methods=` does, and a route that only answers POST is not
+          // reachable by a GET
+          ("upload", "flask:POST|PUT /upload")
         )
       }
     }

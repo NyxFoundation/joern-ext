@@ -126,9 +126,13 @@ object Flows {
         case _                      => None
       }
       val category = tagValues(sink, "SINK").headOption.flatMap(categoryOf)
+      // The route or handler that makes this reachable from outside. A finding without one is a flow inside the
+      // program; a finding with one is a flow an outsider can start, and that is a different thing to be told.
+      val entryPoint = enclosingMethod(first).toList.flatMap(method => tagValues(method, TagEntryPoint))
       ujson.Obj(
-        "category" -> category.map(ujson.Str.apply).getOrElse(ujson.Null),
-        "source"   -> place(
+        "category"   -> category.map(ujson.Str.apply).getOrElse(ujson.Null),
+        "entryPoint" -> ujson.Arr.from(entryPoint.map(ujson.Str.apply)),
+        "source"     -> place(
           first,
           ujson.Obj(
             "kind" -> (if (first.isInstanceOf[io.shiftleft.codepropertygraph.generated.nodes.MethodParameterIn])
@@ -159,9 +163,11 @@ object Flows {
 
   private def sourceTags(node: AstNode): List[String] = node match {
     case parameter: io.shiftleft.codepropertygraph.generated.nodes.MethodParameterIn =>
-      tagValues(parameter.method, "ENTRY_POINT")
+      tagValues(parameter.method, TagEntryPoint)
     case other => tagValues(other, "SOURCE")
   }
+
+  private val TagEntryPoint = "ENTRY_POINT"
 
   private def tagValues(node: AstNode, name: String): List[String] =
     node.tag.nameExact(name).value.l
