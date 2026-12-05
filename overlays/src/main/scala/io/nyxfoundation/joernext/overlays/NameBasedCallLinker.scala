@@ -304,6 +304,36 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
       Option.when(best > 0)(applicable.filter(_._2._2 == best).map(_._1)).collect { case only :: Nil => only }
     }
 
+    /** An argument type the chosen overload cannot take. The frontend recorded both, and they disagree. */
+    def ruledOutByArguments(call: Call, method: Method): Boolean = {
+      val argTypes = call.argument
+        .filter(_.argumentIndex > 0)
+        .l
+        .sortBy(_.argumentIndex)
+        .map(argument => Option(argument.property(Properties.TypeFullName)).getOrElse(""))
+      method.parameter
+        .filter(_.index > 0)
+        .l
+        .sortBy(_.index)
+        .map(_.typeFullName)
+        .zip(argTypes)
+        .exists { case (declared, actual) => actual.nonEmpty && actual != Defines.Any && !sameType(declared, actual) }
+    }
+
+    // `CalculateSize(token)` resolved to the `int` overload while the argument is a `BsonToken`, and the frontend
+    // wrote both of those down itself. Only another overload of the same name on the same type is considered, and
+    // only when the argument types pick out exactly one.
+    def contradictsArguments(call: Call): Option[Method] =
+      declaringType(call).flatMap { owner =>
+        val candidates = methodsOf(owner).getOrElse(call.name, Nil)
+        Option
+          .when(candidates.sizeIs > 1)(candidates.find(_.fullName == call.methodFullName))
+          .flatten
+          .filter(ruledOutByArguments(call, _))
+          .flatMap(_ => bestByArgumentTypes(call, candidates.filter(compatible(call, _))))
+          .filter(_.fullName != call.methodFullName)
+      }
+
     def link(call: Call, method: Method, tagName: String): Unit = {
       diffGraph.setNodeProperty(call, PropertyNames.MethodFullName, method.fullName)
       call.outE(EdgeTypes.CALL).foreach(edge => diffGraph.removeEdge(edge))
@@ -379,6 +409,10 @@ class NameBasedCallLinkerPass(cpg: Cpg) extends CpgPass(cpg) {
 
     // Last, so that nothing above can write over it: the source text is a better witness for which constructor was
     // meant than a lowering that dropped the class on the floor.
+    cpg.call
+      .filterNot(_.name.startsWith("<"))
+      .foreach(call => contradictsArguments(call).foreach(link(call, _, ReceiverTag)))
+
     cpg.call.nameExact("initialize").foreach(call => constructorOf(call).foreach(link(call, _, ReceiverTag)))
   }
 }

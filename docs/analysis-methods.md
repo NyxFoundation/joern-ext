@@ -146,6 +146,11 @@ the one the known argument types match best, and fall back to the first when not
 `[over.match]`, and
 [Solidity's own rule](https://docs.soliditylang.org/en/latest/contracts.html#function-overloading).
 
+A third place makes the same choice, and it is the one the frontend already made: a call whose
+*chosen* overload an argument type rules out, where another overload of the same name fits and
+exactly one does. The frontend wrote down both the argument's type and the method it picked, and
+they disagree — `CalculateSize(token)` bound to the `int` overload with a `BsonToken` in hand.
+
 **Measured.** OpenZeppelin's `EnumerableMap` overloads `set` on nothing but its first parameter, and
 the overload for one container calls the overload for another. Choosing by arity took the function
 doing the calling — a recursion the program does not have, and the real edge lost. Conflicts with
@@ -232,6 +237,19 @@ default for the same languages; `--type-recovery` forces it.
   analysis via graph reachability**, POPL 1995
   ([doi:10.1145/199448.199462](https://doi.org/10.1145/199448.199462)). Joern's data-flow engine is
   its own; this project supplies it with semantics and a better graph rather than replacing it.
+
+## Two measurements, neither replacing the other
+
+`bench/callgraph` asks whether a name is right. `stats.json`'s `callsInventedCallee` asks whether
+the name leads anywhere — is there a body behind what the frontend wrote? A frontend can pass the
+first and fail the second, and C# is the case that showed it: 2896 of Newtonsoft.Json's 7780 calls
+pointed at a method no type has, while the graph comparison barely moved, because the hierarchy
+normalisation written for Java's `Object.getClass` excuses exactly that shape — both sides name the
+same method, at different levels of the chain.
+
+The normalisation is still right for Java, where both names are correct views of the same call. It
+is wrong to read it as "nothing is broken", which is why the second measurement exists and why it
+needs no oracle: it is a question the graph can answer about itself.
 
 ## Does any of it reach the findings?
 

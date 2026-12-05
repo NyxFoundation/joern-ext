@@ -431,6 +431,57 @@ The 23% still untyped is where the gap is now, and most of it is not resolution:
 `.toString(16)`, `.test(..)` on built-ins, which would want an ECMAScript stub table the way Go
 wanted one for its standard library, and `_iterator_0.next()`, which is `for (… of …)` lowered.
 
+## C#
+
+Roslyn's semantic model is the oracle: for every call it is asked which method the call binds to,
+which is the answer the compiler uses to emit the program.
+
+```sh
+dotnet run --project bench/callgraph/from-roslyn -- src "$(dotnet --list-sdks | …)/packs/Microsoft.NETCore.App.Ref/<ver>/ref/net8.0" > cg-cs.tsv
+
+joern-ext run -i src --language CSHARPSRC --no-dataflow -o out
+joern --script bench/callgraph/extract.sc --param path=out/cpg.bin --param out=cg-src.tsv
+bench/callgraph/compare.py --heuristic cg-src.tsv --deterministic cg-cs.tsv \
+  --universal-supertype System.Object --ignore-type-qualifiers \
+  --classify 'framework=^(?!Newtonsoft\.)'
+```
+
+The compilation is built straight from the files and the reference assemblies rather than through
+MSBuild: resolving symbols does not need a project system, and not needing one keeps the oracle
+runnable wherever the SDK is.
+
+Newtonsoft.Json, 242 files:
+
+| | exact | conflict | extra | framework | agreement | coverage |
+|---|---|---|---|---|---|---|
+| as measured first | 49.4% | 6.2% | 7.7% | 35.8% | 0.785 | 0.702 |
+| inherited calls followed | 50.1% | 5.7% | 7.6% | 35.6% | 0.793 | 0.709 |
+| + overloads re-read | **50.3%** | **5.5%** | 7.6% | 35.6% | **0.796** | **0.709** |
+
+**The defect the graph comparison could not see.** `csharpsrc2cpg` names a call after the type it
+was made *on* rather than the type that *declares* the method, so `this.WriteTokenInternal(t)`
+inside `BsonBinaryWriter` points at `BsonBinaryWriter.WriteTokenInternal` — a method no type has —
+while `JsonWriter` holds the body. That is 2896 of 7780 calls, and the table above barely moves for
+it, because the hierarchy normalisation added for Java's `Object.getClass` excuses exactly this
+shape: both sides name the same method, at different levels.
+
+`stats.json`'s `callsInventedCallee` is what saw it, by asking a different question — *does the name
+you wrote have a body behind it?* — and the answer there went 2871 → 15, calls reaching a body 2175
+→ 5031, resolution ratio 0.28 → 0.65. The two measurements are complementary and neither replaces
+the other: a frontend can name every call correctly and still lead nowhere.
+
+### Three of the differences were the oracle's
+
+Recorded because a benchmark wrong in the tool's favour is the dangerous kind, and this one was
+wrong in both directions until each was fixed:
+
+- An instance property accessor counts its receiver as a parameter in the CPG
+  (`get_TokenType:JsonToken(JsonReader)`) and not in Roslyn.
+- An extension method reaches the semantic model *reduced*, with the receiver removed from its
+  parameters; the CPG names the static method it really is. `ReducedFrom` is the way back.
+- `int?` is `Nullable<int>` and displays with the question mark; the CPG writes the underlying type.
+  That one difference alone accounted for 230 apparent conflicts.
+
 ## Where each language stands
 
 | language | deterministic side | exact | conflict | untyped | agreement | coverage |
@@ -441,9 +492,10 @@ wanted one for its standard library, and `_iterator_0.next()`, which is `for (�
 | Rust, intra-crate | rustc IR | 50.0% | 0 | 0% | — | 0.993 |
 | Go, stubs + scope + method sets | `x/tools` static | 78.1% | 0.5% | 9.0% | 0.858 | 0.883 |
 | Go, as first measured | `x/tools` static | 66.7% | 5.0% | 18.4% | 0.818 | 0.756 |
-| Solidity | `solc` AST | 55.6% | 0.6% | 0.3% | 0.956 | 0.961 |
+| Solidity | `solc` AST | 55.6% | 0.6% | 0.3% | 0.964 | 0.963 |
 | Kotlin, `--classpath` | `kotlinc` bytecode | 26.9% | 3.8% | 0% | 0.630 | see above |
 | TypeScript | `tsc` checker | 32.4% | 1.0% | 23.3% | 0.618 | 0.404 |
+| C# | Roslyn | 50.3% | 5.5% | 0% | 0.796 | 0.709 |
 | Solidity, as first measured | `solc` AST | 46.7% | 9.3% | 0.5% | 0.806 | 0.853 |
 
 Read down the `conflict` column: **no language now resolves a call to the wrong definition at any

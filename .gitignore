@@ -21,3 +21,5 @@ workspace/
 runner/bin/
 overlays/bin/
 bench/recall/work/
+bench/callgraph/from-roslyn/bin/
+bench/callgraph/from-roslyn/obj/
