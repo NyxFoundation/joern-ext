@@ -1,5 +1,5 @@
 // The Joern release this build is pinned to. Bump both together with `./updateDependencies.sh`.
-val joernVersion = "4.0.695"
+val joernVersion = "4.0.703"
 val cpgVersion   = "1.7.79"
 
 ThisBuild / organization := "io.nyxfoundation"
